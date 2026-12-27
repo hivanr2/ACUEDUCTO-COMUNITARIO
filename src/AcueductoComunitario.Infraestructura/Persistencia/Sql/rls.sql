@@ -29,7 +29,7 @@ SELECT @sql = @sql + N'
 FROM sys.tables t
 JOIN sys.schemas s ON s.schema_id = t.schema_id
 JOIN sys.columns c ON c.object_id = t.object_id AND c.name = N'AcueductoId'
-WHERE t.name NOT IN (N'Licencia', N'UsuarioAcueducto', N'Permiso');  -- tablas globales con AcueductoId como dato, no como tenant
+WHERE t.name NOT IN (N'Licencia', N'UsuarioAcueducto', N'Permiso', N'RefreshToken');  -- tablas globales con AcueductoId como dato, no como tenant
 
 SET @sql = LEFT(@sql, LEN(@sql) - 1) + N' WITH (STATE = ON, SCHEMABINDING = ON);';
 EXEC sp_executesql @sql;
