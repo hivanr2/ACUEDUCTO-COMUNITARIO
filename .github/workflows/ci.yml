@@ -26,10 +26,7 @@ jobs:
 
       - name: Verificar licencias de paquetes
         # Falla si aparece una licencia copyleft o comercial no aprobada.
-        run: |
-          dotnet tool install --global nuget-license
-          nuget-license -i AcueductoComunitario.sln -t -o JsonPretty -fo licencias.json
-          python3 .github/scripts/verificar_licencias.py licencias.json
+        run: python3 .github/scripts/verificar_licencias.py AcueductoComunitario.sln licencias.json
 
       - name: Buscar secretos en el repositorio
         uses: gitleaks/gitleaks-action@v2
