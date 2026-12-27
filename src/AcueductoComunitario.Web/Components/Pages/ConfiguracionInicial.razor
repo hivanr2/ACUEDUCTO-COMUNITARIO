@@ -1,0 +1,67 @@
+@page "/configuracion-inicial"
+@attribute [AllowAnonymous]
+@layout SesionLayout
+@using AcueductoComunitario.Compartido
+@using AcueductoComunitario.Infraestructura.Identidad
+@using Microsoft.Extensions.Options
+@inject ServicioSesion Sesion
+@inject NavigationManager Navegacion
+@inject IOptions<OpcionesSistema> Opciones
+
+<PageTitle>Configuración inicial · Acueducto Comunitario</PageTitle>
+
+<MudPaper Class="pa-6">
+    <MudText Typo="Typo.h6" Class="mb-2">Primer administrador</MudText>
+    <MudText Typo="Typo.body2" Class="mb-4">
+        La instalación está vacía. Este usuario será el administrador@(_nube ? " y el proveedor de la nube" : "").
+    </MudText>
+
+    @if (!string.IsNullOrEmpty(Error))
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@Error</MudAlert>
+    }
+
+    <form method="post" action="/configuracion-inicial" data-enhance="false">
+        <AntiforgeryToken />
+        <div class="d-flex flex-column gap-4">
+            @if (_nube)
+            {
+                <label>
+                    <MudText Typo="Typo.body2">Nombre del acueducto</MudText>
+                    <input name="nombreAcueducto" required maxlength="150" class="pa-3" style="width:100%; border:1px solid var(--mud-palette-lines-inputs); border-radius:4px;" />
+                </label>
+                <label>
+                    <MudText Typo="Typo.body2">Código del acueducto (letras, dígitos y guiones; será el subdominio)</MudText>
+                    <input name="codigoAcueducto" required maxlength="40" pattern="[A-Za-z0-9-]+" class="pa-3" style="width:100%; border:1px solid var(--mud-palette-lines-inputs); border-radius:4px;" />
+                </label>
+            }
+            <label>
+                <MudText Typo="Typo.body2">Nombre completo</MudText>
+                <input name="nombre" required maxlength="150" class="pa-3" style="width:100%; border:1px solid var(--mud-palette-lines-inputs); border-radius:4px;" />
+            </label>
+            <label>
+                <MudText Typo="Typo.body2">Correo</MudText>
+                <input name="correo" type="email" required autocomplete="username" class="pa-3" style="width:100%; border:1px solid var(--mud-palette-lines-inputs); border-radius:4px;" />
+            </label>
+            <label>
+                <MudText Typo="Typo.body2">Contraseña (mínimo 10 caracteres)</MudText>
+                <input name="contrasena" type="password" required minlength="10" autocomplete="new-password" class="pa-3" style="width:100%; border:1px solid var(--mud-palette-lines-inputs); border-radius:4px;" />
+            </label>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true">Crear administrador</MudButton>
+        </div>
+    </form>
+</MudPaper>
+
+@code {
+    [SupplyParameterFromQuery(Name = "error")]
+    public string? Error { get; set; }
+
+    private bool _nube;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _nube = Opciones.Value.Modo == ModoOperacion.Nube;
+        if (await Sesion.HayAlgunUsuarioAsync())
+            Navegacion.NavigateTo("/ingresar", forceLoad: true);
+    }
+}

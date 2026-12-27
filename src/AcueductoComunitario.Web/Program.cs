@@ -2,6 +2,7 @@ using AcueductoComunitario.Aplicacion;
 using AcueductoComunitario.Infraestructura;
 using AcueductoComunitario.Infraestructura.Identidad;
 using AcueductoComunitario.Web.Components;
+using AcueductoComunitario.Web.Sesion;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using MudBlazor.Services;
 using Serilog;
@@ -48,6 +49,7 @@ app.UseAuthorization();
 app.UseAntiforgery();
 app.MapStaticAssets();
 
+app.MapSesion();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 
 app.Run();

@@ -1,0 +1,43 @@
+@page "/elegir-acueducto"
+@layout SesionLayout
+@using AcueductoComunitario.Dominio.Acueductos
+@using AcueductoComunitario.Infraestructura.Identidad
+@inject ServicioSesion Sesion
+@inject IUsuarioActual Usuario
+
+<PageTitle>Elegir acueducto · Acueducto Comunitario</PageTitle>
+
+<MudPaper Class="pa-6">
+    <MudText Typo="Typo.h6" Class="mb-4">¿Con qué acueducto va a trabajar?</MudText>
+
+    @if (_acueductos is null)
+    {
+        <MudProgressLinear Indeterminate="true" />
+    }
+    else
+    {
+        <form method="post" action="/elegir-acueducto" data-enhance="false">
+            <AntiforgeryToken />
+            <div class="d-flex flex-column gap-4">
+                <select name="acueductoId" required class="pa-3" style="width:100%; border:1px solid var(--mud-palette-lines-inputs); border-radius:4px;">
+                    @foreach (var a in _acueductos)
+                    {
+                        <option value="@a.Id">@a.Nombre</option>
+                    }
+                </select>
+                <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true">Continuar</MudButton>
+                <MudLink Href="/salir" data-enhance-nav="false">Salir</MudLink>
+            </div>
+        </form>
+    }
+</MudPaper>
+
+@code {
+    private List<Acueducto>? _acueductos;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Usuario.UsuarioId is string id)
+            _acueductos = await Sesion.AcueductosDeAsync(id);
+    }
+}

@@ -1,0 +1,11 @@
+@page "/sin-permiso"
+@attribute [AllowAnonymous]
+@layout SesionLayout
+
+<PageTitle>Sin permiso · Acueducto Comunitario</PageTitle>
+
+<MudPaper Class="pa-6">
+    <MudAlert Severity="Severity.Warning" Class="mb-4">No tiene permiso para ver esa página o para ese acueducto.</MudAlert>
+    <MudButton Href="/" Variant="Variant.Text" Color="Color.Primary">Ir al inicio</MudButton>
+    <MudButton Href="/salir" data-enhance-nav="false" Variant="Variant.Text">Salir</MudButton>
+</MudPaper>
