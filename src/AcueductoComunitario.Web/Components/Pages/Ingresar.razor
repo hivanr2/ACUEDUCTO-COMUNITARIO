@@ -1,0 +1,44 @@
+@page "/ingresar"
+@attribute [AllowAnonymous]
+@layout SesionLayout
+@using AcueductoComunitario.Infraestructura.Identidad
+@inject ServicioSesion Sesion
+@inject NavigationManager Navegacion
+
+<PageTitle>Ingresar · Acueducto Comunitario</PageTitle>
+
+<MudPaper Class="pa-6">
+    <MudText Typo="Typo.h6" Class="mb-4">Ingresar</MudText>
+
+    @if (!string.IsNullOrEmpty(Error))
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@Error</MudAlert>
+    }
+
+    <form method="post" action="/ingresar" data-enhance="false">
+        <AntiforgeryToken />
+        <div class="d-flex flex-column gap-4">
+            <label>
+                <MudText Typo="Typo.body2">Correo</MudText>
+                <input name="correo" type="email" required autocomplete="username" class="mud-input-slot mud-input-root mud-input-root-outlined pa-3" style="width:100%; border:1px solid var(--mud-palette-lines-inputs); border-radius:4px;" />
+            </label>
+            <label>
+                <MudText Typo="Typo.body2">Contraseña</MudText>
+                <input name="contrasena" type="password" required autocomplete="current-password" class="mud-input-slot mud-input-root mud-input-root-outlined pa-3" style="width:100%; border:1px solid var(--mud-palette-lines-inputs); border-radius:4px;" />
+            </label>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true">Entrar</MudButton>
+        </div>
+    </form>
+</MudPaper>
+
+@code {
+    [SupplyParameterFromQuery(Name = "error")]
+    public string? Error { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Instalación vacía: lo primero es crear el administrador.
+        if (!await Sesion.HayAlgunUsuarioAsync())
+            Navegacion.NavigateTo("/configuracion-inicial", forceLoad: true);
+    }
+}

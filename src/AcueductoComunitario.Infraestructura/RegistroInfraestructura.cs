@@ -33,6 +33,7 @@ public static class RegistroInfraestructura
         {
             servicios.AddHttpContextAccessor();
             servicios.AddScoped<IUsuarioActual, UsuarioActualHttp>();
+            servicios.AddScoped<ServicioSesion>();
         }
 
         servicios.AddScoped<InterceptorAislamientoEscritura>();
