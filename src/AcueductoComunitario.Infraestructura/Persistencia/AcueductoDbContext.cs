@@ -28,6 +28,7 @@ public class AcueductoDbContext(DbContextOptions<AcueductoDbContext> opciones, I
     public DbSet<AutorizacionDatos> AutorizacionesDatosSet => Set<AutorizacionDatos>();
     public DbSet<PoliticaTratamiento> PoliticasTratamientoSet => Set<PoliticaTratamiento>();
     public DbSet<RegistroAuditoria> AuditoriaSet => Set<RegistroAuditoria>();
+    public DbSet<RefreshToken> RefreshTokensSet => Set<RefreshToken>();
 
     // IUnidadDeTrabajo
     public IQueryable<Acueducto> Acueductos => AcueductosSet;

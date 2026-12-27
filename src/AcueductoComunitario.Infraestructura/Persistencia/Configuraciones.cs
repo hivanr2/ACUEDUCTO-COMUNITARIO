@@ -96,3 +96,16 @@ public sealed class RegistroAuditoriaConfig : IEntityTypeConfiguration<RegistroA
         b.HasIndex(r => new { r.Entidad, r.EntidadId });
     }
 }
+
+public sealed class RefreshTokenConfig : IEntityTypeConfiguration<RefreshToken>
+{
+    public void Configure(EntityTypeBuilder<RefreshToken> b)
+    {
+        b.ToTable("RefreshToken");
+        b.Property(r => r.UsuarioId).HasMaxLength(450).IsRequired();
+        b.Property(r => r.TokenHash).HasMaxLength(64).IsRequired();
+        b.Property(r => r.ReemplazadoPorHash).HasMaxLength(64);
+        b.HasIndex(r => r.TokenHash).IsUnique();
+        b.HasIndex(r => new { r.UsuarioId, r.AcueductoId });
+    }
+}

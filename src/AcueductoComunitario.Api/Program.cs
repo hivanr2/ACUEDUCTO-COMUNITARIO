@@ -1,4 +1,3 @@
-using System.Text;
 using AcueductoComunitario.Aplicacion;
 using AcueductoComunitario.Aplicacion.Acueductos;
 using AcueductoComunitario.Aplicacion.Comun;
@@ -6,10 +5,14 @@ using AcueductoComunitario.Aplicacion.ProteccionDatos;
 using AcueductoComunitario.Compartido.Contratos;
 using AcueductoComunitario.Dominio.Acueductos;
 using AcueductoComunitario.Dominio.ProteccionDatos;
+using AcueductoComunitario.Compartido;
 using AcueductoComunitario.Infraestructura;
+using AcueductoComunitario.Infraestructura.Identidad;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Serilog;
 
@@ -20,19 +23,19 @@ builder.Host.UseSerilog((ctx, cfg) => cfg.ReadFrom.Configuration(ctx.Configurati
 builder.Services.AgregarAplicacion();
 builder.Services.AgregarInfraestructura(builder.Configuration);
 
-// JWT de corta vida para la PWA de campo, el portal y terceros.
-var jwt = builder.Configuration.GetSection("Jwt");
+// JWT de corta vida para la PWA de campo, el portal y terceros (OpcionesJwt, sección "Jwt").
+var jwt = builder.Configuration.GetSection(OpcionesJwt.Seccion).Get<OpcionesJwt>() ?? new OpcionesJwt();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(o =>
     {
         o.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
-            ValidIssuer = jwt["Emisor"],
+            ValidIssuer = jwt.Emisor,
             ValidateAudience = true,
-            ValidAudience = jwt["Audiencia"],
+            ValidAudience = jwt.Audiencia,
             ValidateLifetime = true,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt["Clave"] ?? throw new InvalidOperationException("Falta Jwt:Clave"))),
+            IssuerSigningKey = jwt.ClaveSimetrica(),
             ClockSkew = TimeSpan.FromMinutes(1)
         };
     });
@@ -66,6 +69,66 @@ var api = app.MapGroup("/api/v1");
 
 api.MapGet("/salud", () => Results.Ok(new { estado = "ok", version = typeof(Program).Assembly.GetName().Version?.ToString() }))
    .AllowAnonymous();
+
+// Sesión: correo + contraseña → JWT de acceso (15 min) + refresh (30 días, rotación en cada uso).
+api.MapPost("/sesion", async (
+        [FromBody] IniciarSesionDto dto, UserManager<Usuario> usuarios, SignInManager<Usuario> ingreso, EmisorJwt emisor,
+        AcueductoComunitario.Infraestructura.Persistencia.AcueductoDbContext db, IOptions<OpcionesSistema> sistema, CancellationToken ct) =>
+    {
+        var usuario = await usuarios.FindByEmailAsync(dto.Correo);
+        if (usuario is null || !usuario.Activo) return Results.Unauthorized();
+
+        // lockoutOnFailure: bloquea tras 5 intentos fallidos (Lockout.MaxFailedAccessAttempts).
+        var resultado = await ingreso.CheckPasswordSignInAsync(usuario, dto.Contrasena, lockoutOnFailure: true);
+        if (resultado.IsLockedOut) return Results.Problem("Cuenta bloqueada temporalmente por intentos fallidos.", statusCode: StatusCodes.Status423Locked);
+        if (!resultado.Succeeded) return Results.Unauthorized();
+
+        int acueductoId;
+        if (sistema.Value.Modo == ModoOperacion.Local)
+        {
+            acueductoId = sistema.Value.AcueductoLocalId
+                ?? throw new InvalidOperationException("Modo Local requiere AcueductoComunitario:AcueductoLocalId.");
+        }
+        else
+        {
+            var pertenencias = await db.UsuariosAcueductoSet.IgnoreQueryFilters()
+                .Where(u => u.UsuarioId == usuario.Id && u.Activo)
+                .Select(u => u.AcueductoId)
+                .ToListAsync(ct);
+            if (dto.AcueductoId is int pedido)
+            {
+                if (!pertenencias.Contains(pedido) && !usuario.EsProveedor) return Results.Forbid();
+                acueductoId = pedido;
+            }
+            else if (pertenencias.Count == 1)
+            {
+                acueductoId = pertenencias[0];
+            }
+            else
+            {
+                return Results.BadRequest(ResultadoDto.Error(pertenencias.Count == 0
+                    ? "El usuario no pertenece a ningún acueducto."
+                    : "El usuario pertenece a varios acueductos: indique acueductoId."));
+            }
+        }
+
+        var par = await emisor.EmitirParAsync(usuario, acueductoId, ct);
+        return Results.Ok(new SesionDto(par.Acceso, par.Refresh, par.ExpiraUtc, par.AcueductoId, par.Rol));
+    })
+   .AllowAnonymous();
+
+api.MapPost("/sesion/refrescar", async ([FromBody] RefrescarSesionDto dto, EmisorJwt emisor, CancellationToken ct) =>
+    {
+        var par = await emisor.RotarAsync(dto.Refresh, ct);
+        return par is null
+            ? Results.Unauthorized()
+            : Results.Ok(new SesionDto(par.Acceso, par.Refresh, par.ExpiraUtc, par.AcueductoId, par.Rol));
+    })
+   .AllowAnonymous();
+
+api.MapPost("/sesion/cerrar", async ([FromBody] RefrescarSesionDto dto, EmisorJwt emisor, CancellationToken ct) =>
+        await emisor.RevocarAsync(dto.Refresh, ct) ? Results.NoContent() : Results.NotFound())
+   .RequireAuthorization();
 
 api.MapGet("/acueductos", async (IMediador mediador, CancellationToken ct) =>
         Results.Ok(await mediador.ConsultarAsync(new ListarAcueductos(), ct)))

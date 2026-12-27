@@ -51,6 +51,9 @@ public static class RegistroInfraestructura
 
         servicios.AddSingleton<IAlmacenamiento, AlmacenamientoDisco>();
 
+        servicios.Configure<OpcionesJwt>(configuracion.GetSection(OpcionesJwt.Seccion));
+        servicios.AddScoped<EmisorJwt>();
+
         servicios.AddIdentityCore<Usuario>(o =>
             {
                 o.Password.RequiredLength = 10;
