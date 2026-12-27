@@ -60,8 +60,7 @@ public sealed class PruebasSqlServer : IAsyncLifetime
         int tobia, otro;
         await using (var db = Crear(null))
         {
-            await db.Database.EnsureCreatedAsync();
-            await db.Database.ExecuteSqlRawAsync(await ScriptRlsAsync());
+            await db.Database.MigrateAsync(); // esquema + migración SeguridadFilas (RLS y trigger)
             var a = Acueducto.Crear("Tobía Chica", "tobia-chica");
             var b = Acueducto.Crear("Otro", "otro");
             db.AddRange(a, b);
@@ -100,14 +99,5 @@ public sealed class PruebasSqlServer : IAsyncLifetime
             // La bitácora no admite UPDATE ni DELETE ni por SQL crudo.
             await Assert.ThrowsAnyAsync<Exception>(() => db.Database.ExecuteSqlRawAsync("DELETE FROM Auditoria"));
         }
-    }
-
-    private static async Task<string> ScriptRlsAsync()
-    {
-        await using var stream = typeof(AcueductoDbContext).Assembly.GetManifestResourceStream("rls.sql")!;
-        using var lector = new StreamReader(stream);
-        var sql = await lector.ReadToEndAsync();
-        // ExecuteSqlRaw no entiende GO: se ejecuta por lotes.
-        return string.Join("\n", sql.Split("\nGO", StringSplitOptions.RemoveEmptyEntries).Select(l => $"EXEC(N'{l.Replace("'", "''")}');"));
     }
 }

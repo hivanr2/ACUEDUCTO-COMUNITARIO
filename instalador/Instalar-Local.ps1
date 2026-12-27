@@ -35,12 +35,12 @@ foreach ($p in "Web", "Api", "Trabajos") {
     dotnet publish "$raiz\src\AcueductoComunitario.$p" -c Release -o "$Destino\$p" --nologo | Out-Null
 }
 
-Write-Host "2. Creando la base de datos, el esquema y la Row-Level Security"
+Write-Host "2. Creando la base de datos y aplicando las migraciones (esquema y Row-Level Security)"
 sqlcmd -S $Servidor -E -Q "IF DB_ID('$BaseDatos') IS NULL CREATE DATABASE [$BaseDatos];" -b
 $env:ConnectionStrings__Acueducto = $cadena
 $env:AcueductoComunitario__Modo = "Local"
 $env:AcueductoComunitario__AcueductoLocalId = "1"
-dotnet "$Destino\Api\AcueductoComunitario.Api.dll" --crear-esquema
+dotnet "$Destino\Api\AcueductoComunitario.Api.dll" --solo-migrar
 
 Write-Host "3. Esquema listo"
 

@@ -44,20 +44,9 @@ builder.Services.AddProblemDetails();
 
 var app = builder.Build();
 
-// Instalador (fase 0): crea el esquema desde el modelo y aplica Row-Level Security. En la fase 6
-// esto pasa a migraciones EF Core aplicadas automáticamente.
-if (args.Contains("--crear-esquema"))
-{
-    using var scope = app.Services.CreateScope();
-    var db = scope.ServiceProvider.GetRequiredService<AcueductoComunitario.Infraestructura.Persistencia.AcueductoDbContext>();
-    await db.Database.EnsureCreatedAsync();
-    await using var stream = typeof(AcueductoComunitario.Infraestructura.Persistencia.AcueductoDbContext).Assembly.GetManifestResourceStream("rls.sql")!;
-    using var lector = new StreamReader(stream);
-    foreach (var lote in (await lector.ReadToEndAsync()).Split("\nGO", StringSplitOptions.RemoveEmptyEntries))
-        if (!string.IsNullOrWhiteSpace(lote)) await db.Database.ExecuteSqlRawAsync(lote);
-    Console.WriteLine("Esquema creado y Row-Level Security aplicada.");
-    return;
-}
+// Migraciones pendientes al arrancar (incluye la política de Row-Level Security).
+await AcueductoComunitario.Infraestructura.Persistencia.Migrador.MigrarAsync(app.Services);
+if (args.Contains("--solo-migrar")) return;
 
 app.UseSerilogRequestLogging();
 app.UseExceptionHandler();

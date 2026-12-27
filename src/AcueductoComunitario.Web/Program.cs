@@ -35,6 +35,8 @@ builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
+await AcueductoComunitario.Infraestructura.Persistencia.Migrador.MigrarAsync(app.Services);
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);

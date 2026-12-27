@@ -14,4 +14,5 @@ builder.Services.AgregarInfraestructura(builder.Configuration, esProcesoSinHttp:
 builder.Services.AddHostedService<TrabajoVerificarAuditoria>();
 
 var host = builder.Build();
+await AcueductoComunitario.Infraestructura.Persistencia.Migrador.MigrarAsync(host.Services);
 host.Run();

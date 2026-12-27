@@ -38,13 +38,15 @@ Solo dependencias con licencia permisiva o comunitaria verificada; la integraci�
 
 ```bash
 dotnet build
-dotnet test                      # 22 pruebas; la de RLS necesita Docker (Testcontainers) y se omite sin él
+dotnet test                      # 28 pruebas; la de RLS necesita Docker (Testcontainers) y se omite sin él
 dotnet run --project src/AcueductoComunitario.Web
 ```
 
 Configuración en `appsettings.json`, sección `AcueductoComunitario`: `Modo` (`Local` o `Nube`), `AcueductoLocalId`, `DominioBase`, `RutaArchivos`. La cadena de conexión es `ConnectionStrings:Acueducto`.
 
-Instalación local mínima: `instalador/Instalar-Local.ps1`.
+Las migraciones (esquema y Row-Level Security) se aplican solas al arrancar Api, Web o Trabajos; `dotnet AcueductoComunitario.Api.dll --solo-migrar` las aplica y termina. Instalación local mínima: `instalador/Instalar-Local.ps1`.
+
+Ingreso: la primera vez `/ingresar` lleva a `/configuracion-inicial`, que crea el primer administrador (y en modo Nube, el acueducto). La API emite JWT en `POST /api/v1/sesion` (acceso 15 min, refresh 30 días con rotación).
 
 ## Hoja de ruta
 
@@ -62,7 +64,5 @@ Piloto: Acueducto Comunitario de la Junta de Acción Comunal de Tobía Chica.
 
 ## Pendiente de la fase 0
 
-- Migraciones EF Core iniciales (hoy el esquema se crea desde el modelo) y aplicación automática de `rls.sql` como migración.
-- Páginas de ingreso y creación del primer administrador en `Web`; emisión de JWT en `Api`.
 - MFA con TOTP para administradores en nube.
 - Prototipo de la PWA de campo (cámara y GPS) en dos celulares reales.
