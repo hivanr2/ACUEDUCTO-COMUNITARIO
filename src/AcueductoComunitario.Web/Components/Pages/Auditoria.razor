@@ -1,0 +1,49 @@
+@page "/auditoria"
+@using AcueductoComunitario.Dominio.Auditoria
+@using Microsoft.EntityFrameworkCore
+
+<PageTitle>Auditoría · Acueducto Comunitario</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Bitácora de auditoría</MudText>
+
+@if (_registros is null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    <MudAlert Severity="@(_cadenaIntacta ? Severity.Success : Severity.Error)" Class="mb-3">
+        @(_cadenaIntacta ? "La cadena de hashes está intacta." : "La cadena de hashes está rota: hay registros alterados o borrados.")
+    </MudAlert>
+    <MudTable Items="_registros" Dense="true" Hover="true" Breakpoint="Breakpoint.Sm">
+        <HeaderContent>
+            <MudTh>Fecha (UTC)</MudTh>
+            <MudTh>Usuario</MudTh>
+            <MudTh>Entidad</MudTh>
+            <MudTh>Id</MudTh>
+            <MudTh>Acción</MudTh>
+            <MudTh>Hash</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.FechaUtc.ToString("yyyy-MM-dd HH:mm:ss")</MudTd>
+            <MudTd>@context.UsuarioId</MudTd>
+            <MudTd>@context.Entidad</MudTd>
+            <MudTd>@context.EntidadId</MudTd>
+            <MudTd>@context.Accion</MudTd>
+            <MudTd><code>@context.Hash[..12]</code></MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+
+@code {
+    [Inject] private IUnidadDeTrabajo Udt { get; set; } = default!;
+    private List<RegistroAuditoria>? _registros;
+    private bool _cadenaIntacta;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var todos = await Udt.Auditoria.OrderBy(r => r.Id).ToListAsync();
+        _cadenaIntacta = RegistroAuditoria.CadenaIntacta(todos);
+        _registros = todos.OrderByDescending(r => r.Id).Take(200).ToList();
+    }
+}

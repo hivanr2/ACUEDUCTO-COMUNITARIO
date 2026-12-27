@@ -1,0 +1,47 @@
+﻿@page "/"
+@using AcueductoComunitario.Aplicacion.Acueductos
+
+<PageTitle>Inicio · Acueducto Comunitario</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Inicio</MudText>
+<MudText Typo="Typo.body1" Class="mb-4">
+    Fase 0: cimientos. El tablero con los días restantes a cada fecha de la planilla, el recaudo contra la meta,
+    la cartera por edades y las PQRS abiertas llega con la fase 1.
+</MudText>
+
+<MudPaper Class="pa-4">
+    <MudText Typo="Typo.h6">Acueductos visibles</MudText>
+    @if (_acueductos is null)
+    {
+        <MudProgressLinear Indeterminate="true" />
+    }
+    else if (_acueductos.Count == 0)
+    {
+        <MudAlert Severity="Severity.Info">No hay acueducto en contexto. En modo Local revise AcueductoComunitario:AcueductoLocalId; en Nube, inicie sesión.</MudAlert>
+    }
+    else
+    {
+        <MudTable Items="_acueductos" Dense="true" Hover="true">
+            <HeaderContent>
+                <MudTh>Código</MudTh>
+                <MudTh>Nombre</MudTh>
+                <MudTh>Periodicidad</MudTh>
+                <MudTh>Zona horaria</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>@context.Codigo</MudTd>
+                <MudTd>@context.Nombre</MudTd>
+                <MudTd>@context.Periodicidad</MudTd>
+                <MudTd>@context.ZonaHoraria</MudTd>
+            </RowTemplate>
+        </MudTable>
+    }
+</MudPaper>
+
+@code {
+    [Inject] private IMediador Mediador { get; set; } = default!;
+    private IReadOnlyList<AcueductoDto>? _acueductos;
+
+    protected override async Task OnInitializedAsync() =>
+        _acueductos = await Mediador.ConsultarAsync(new ListarAcueductos());
+}

@@ -1,0 +1,51 @@
+﻿@inherits LayoutComponentBase
+
+<MudThemeProvider />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="1">
+        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="AlternarMenu" />
+        <MudText Typo="Typo.h6">Acueducto Comunitario</MudText>
+        <MudSpacer />
+        <MudText Typo="Typo.body2">@_nombreAcueducto</MudText>
+    </MudAppBar>
+    <MudDrawer @bind-Open="_menuAbierto" Elevation="1">
+        <MudNavMenu>
+            <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Dashboard">Inicio</MudNavLink>
+            <MudNavGroup Title="Comercial" Icon="@Icons.Material.Filled.Water" Expanded="true">
+                <MudNavLink Href="/planillas" Icon="@Icons.Material.Filled.CalendarMonth" Disabled="true">Planillas</MudNavLink>
+                <MudNavLink Href="/predios" Icon="@Icons.Material.Filled.Home" Disabled="true">Predios</MudNavLink>
+                <MudNavLink Href="/facturacion" Icon="@Icons.Material.Filled.Receipt" Disabled="true">Facturación</MudNavLink>
+                <MudNavLink Href="/recaudo" Icon="@Icons.Material.Filled.Payments" Disabled="true">Recaudo</MudNavLink>
+            </MudNavGroup>
+            <MudNavGroup Title="Administración" Icon="@Icons.Material.Filled.Settings" Expanded="true">
+                <MudNavLink Href="/proteccion-datos" Icon="@Icons.Material.Filled.PrivacyTip">Protección de datos</MudNavLink>
+                <MudNavLink Href="/auditoria" Icon="@Icons.Material.Filled.History">Auditoría</MudNavLink>
+            </MudNavGroup>
+        </MudNavMenu>
+    </MudDrawer>
+    <MudMainContent>
+        <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="my-4">
+            @Body
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    [Inject] private IAcueductoActual Acueducto { get; set; } = default!;
+    [Inject] private IUnidadDeTrabajo Udt { get; set; } = default!;
+
+    private bool _menuAbierto = true;
+    private string _nombreAcueducto = string.Empty;
+
+    private void AlternarMenu() => _menuAbierto = !_menuAbierto;
+
+    protected override void OnInitialized()
+    {
+        if (Acueducto.AcueductoId is int id)
+            _nombreAcueducto = Udt.Acueductos.Where(a => a.Id == id).Select(a => a.Nombre).FirstOrDefault() ?? string.Empty;
+    }
+}

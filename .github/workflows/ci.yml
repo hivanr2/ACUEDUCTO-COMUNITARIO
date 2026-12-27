@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  construir-y-probar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Restaurar
+        run: dotnet restore
+
+      - name: Compilar
+        run: dotnet build -c Release --no-restore -warnaserror:CS0108,CS4014
+
+      - name: Pruebas (incluye RLS en SQL Server con Testcontainers)
+        run: dotnet test -c Release --no-build --logger "trx;LogFileName=pruebas.trx"
+
+      - name: Verificar licencias de paquetes
+        # Falla si aparece una licencia copyleft o comercial no aprobada.
+        run: |
+          dotnet tool install --global nuget-license
+          nuget-license -i AcueductoComunitario.sln -t -o JsonPretty -fo licencias.json
+          python3 .github/scripts/verificar_licencias.py licencias.json
+
+      - name: Buscar secretos en el repositorio
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resultados
+          path: |
+            **/pruebas.trx
+            licencias.json

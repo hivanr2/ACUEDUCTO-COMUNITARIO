@@ -1,0 +1,17 @@
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.idea/
+*.swp
+TestResults/
+licencias.json
+archivos/
+appsettings.Production.json
+appsettings.*.local.json
+*.lic
+*.pfx
+*.pem
+*.key
+.env

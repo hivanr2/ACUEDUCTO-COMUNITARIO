@@ -1,0 +1,92 @@
+@page "/proteccion-datos"
+@using AcueductoComunitario.Aplicacion.ProteccionDatos
+@using AcueductoComunitario.Dominio.ProteccionDatos
+@using Microsoft.EntityFrameworkCore
+
+<PageTitle>Protección de datos · Acueducto Comunitario</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Protección de datos (Ley 1581 de 2012)</MudText>
+
+<MudGrid>
+    <MudItem xs="12" md="5">
+        <MudPaper Class="pa-4">
+            <MudText Typo="Typo.h6" GutterBottom="true">Registrar autorización</MudText>
+            <MudTextField @bind-Value="_documento" Label="Documento del titular" Required="true" />
+            <MudTextField @bind-Value="_nombre" Label="Nombre del titular" Required="true" />
+            <MudSelect T="TipoAutorizacion" @bind-Value="_tipo" Label="Tipo">
+                <MudSelectItem Value="TipoAutorizacion.Firmada">Firmada</MudSelectItem>
+                <MudSelectItem Value="TipoAutorizacion.Verbal">Verbal con evidencia</MudSelectItem>
+            </MudSelect>
+            <MudDatePicker @bind-Date="_fecha" Label="Fecha" />
+            <MudTextField @bind-Value="_evidencia" Label="Ruta de la evidencia (firma o audio)" />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3" OnClick="Registrar">Registrar</MudButton>
+            @if (_mensaje is not null)
+            {
+                <MudAlert Severity="@(_exito ? Severity.Success : Severity.Error)" Class="mt-3">@_mensaje</MudAlert>
+            }
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="12" md="7">
+        <MudPaper Class="pa-4">
+            <MudText Typo="Typo.h6" GutterBottom="true">Autorizaciones registradas</MudText>
+            @if (_autorizaciones is null)
+            {
+                <MudProgressLinear Indeterminate="true" />
+            }
+            else
+            {
+                <MudTable Items="_autorizaciones" Dense="true" Hover="true">
+                    <HeaderContent>
+                        <MudTh>Documento</MudTh>
+                        <MudTh>Titular</MudTh>
+                        <MudTh>Tipo</MudTh>
+                        <MudTh>Fecha</MudTh>
+                        <MudTh>Política</MudTh>
+                        <MudTh>Vigente</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd>@context.DocumentoTitular</MudTd>
+                        <MudTd>@context.NombreTitular</MudTd>
+                        <MudTd>@context.Tipo</MudTd>
+                        <MudTd>@context.Fecha</MudTd>
+                        <MudTd>@context.VersionPolitica</MudTd>
+                        <MudTd>@(context.Vigente ? "Sí" : "Suprimida")</MudTd>
+                    </RowTemplate>
+                </MudTable>
+            }
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+
+@code {
+    [Inject] private IMediador Mediador { get; set; } = default!;
+    [Inject] private IUnidadDeTrabajo Udt { get; set; } = default!;
+
+    private string _documento = string.Empty;
+    private string _nombre = string.Empty;
+    private TipoAutorizacion _tipo = TipoAutorizacion.Firmada;
+    private DateTime? _fecha = DateTime.Today;
+    private string? _evidencia;
+    private string? _mensaje;
+    private bool _exito;
+    private List<AutorizacionDatos>? _autorizaciones;
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private async Task CargarAsync() =>
+        _autorizaciones = await Udt.AutorizacionesDatos.OrderByDescending(a => a.Fecha).Take(200).ToListAsync();
+
+    private async Task Registrar()
+    {
+        var resultado = await Mediador.EnviarAsync(new RegistrarAutorizacionDatos(
+            _documento, _nombre, _tipo, DateOnly.FromDateTime(_fecha ?? DateTime.Today), _evidencia));
+        _exito = resultado.Exito;
+        _mensaje = resultado.Exito ? "Autorización registrada." : resultado.Mensaje;
+        if (resultado.Exito)
+        {
+            _documento = _nombre = string.Empty;
+            _evidencia = null;
+            await CargarAsync();
+        }
+    }
+}
