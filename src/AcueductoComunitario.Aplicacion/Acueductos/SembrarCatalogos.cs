@@ -54,7 +54,9 @@ public sealed class SembrarCatalogosManejador(IUnidadDeTrabajo udt, IAcueductoAc
             agregados++;
         }
 
-        if (agregados > 0) await udt.GuardarAsync(ct);
+        // Todo o nada: Api, Web y Trabajos pueden sembrar a la vez tras una migración; el que pierda la
+        // carrera falla entero en el índice único y quien llama lo trata como "ya lo hizo otro".
+        if (agregados > 0) await udt.EjecutarEnTransaccionAsync(async ctx => await udt.GuardarAsync(ctx), ct);
         return agregados;
     }
 }

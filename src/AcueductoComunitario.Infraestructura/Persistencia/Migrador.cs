@@ -71,8 +71,17 @@ public static class Migrador
         {
             using var scope = servicios.CreateScope();
             var mediador = scope.ServiceProvider.GetRequiredService<Aplicacion.Comun.IMediador>();
-            var agregados = await mediador.EnviarAsync(new Aplicacion.Acueductos.SembrarCatalogos(id), ct);
-            if (agregados > 0) log.LogInformation("Acueducto {Id}: {Cantidad} elementos de catálogo agregados", id, agregados);
+            try
+            {
+                var agregados = await mediador.EnviarAsync(new Aplicacion.Acueductos.SembrarCatalogos(id), ct);
+                if (agregados > 0) log.LogInformation("Acueducto {Id}: {Cantidad} elementos de catálogo agregados", id, agregados);
+            }
+            catch (DbUpdateException ex)
+            {
+                // Api, Web y Trabajos arrancan juntos y los tres ven la migración recién aplicada: el que
+                // llega segundo choca con el índice único de lo que el primero acaba de insertar (30/12/2026).
+                log.LogInformation("Acueducto {Id}: los catálogos ya los sembró otro proceso a la vez ({Mensaje})", id, ex.InnerException?.Message ?? ex.Message);
+            }
         }
     }
 
