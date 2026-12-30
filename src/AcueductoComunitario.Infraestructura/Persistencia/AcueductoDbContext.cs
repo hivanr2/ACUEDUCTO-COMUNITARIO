@@ -88,6 +88,24 @@ public class AcueductoDbContext(DbContextOptions<AcueductoDbContext> opciones, I
     public void Eliminar<T>(T entidad) where T : class => Remove(entidad);
     public Task<int> GuardarAsync(CancellationToken ct = default) => SaveChangesAsync(ct);
 
+    public Task EjecutarEnTransaccionAsync(Func<CancellationToken, Task> accion, CancellationToken ct = default)
+    {
+        // Con EnableRetryOnFailure, una transacción iniciada a mano tiene que ir dentro de la estrategia
+        // de ejecución; si no, EF se niega ("The configured execution strategy does not support user-initiated transactions").
+        var estrategia = Database.CreateExecutionStrategy();
+        return estrategia.ExecuteAsync(async () =>
+        {
+            if (Database.CurrentTransaction is not null)
+            {
+                await accion(ct);
+                return;
+            }
+            await using var transaccion = await Database.BeginTransactionAsync(ct);
+            await accion(ct);
+            await transaccion.CommitAsync(ct);
+        });
+    }
+
     protected override void OnModelCreating(ModelBuilder modelo)
     {
         base.OnModelCreating(modelo);

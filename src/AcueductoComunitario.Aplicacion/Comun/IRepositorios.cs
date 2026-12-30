@@ -48,4 +48,11 @@ public interface IUnidadDeTrabajo
     void Agregar<T>(T entidad) where T : class;
     void Eliminar<T>(T entidad) where T : class;
     Task<int> GuardarAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Corre la acción dentro de una transacción (todo o nada) y con la estrategia de reintentos del
+    /// proveedor. Para lo que escribe varias filas que no pueden quedar a medias: numerar y emitir una
+    /// factura, aplicar un pago a varias facturas, cerrar una caja.
+    /// </summary>
+    Task EjecutarEnTransaccionAsync(Func<CancellationToken, Task> accion, CancellationToken ct = default);
 }
