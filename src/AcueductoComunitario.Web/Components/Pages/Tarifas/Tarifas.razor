@@ -40,7 +40,7 @@
             }
             else
             {
-                <MudTable Items="_lista" Dense="true" Hover="true" Class="mt-2" OnRowClick="@((TableRowClickEventArgs<TarifaResumenDto> e) => AbrirAsync(e.Item.Id))" T="TarifaResumenDto">
+                <MudTable Items="_lista" Dense="true" Hover="true" Class="mt-2" OnRowClick="@((TableRowClickEventArgs<TarifaResumenDto> e) => AbrirAsync(e.Item!.Id))" T="TarifaResumenDto">
                     <HeaderContent>
                         <MudTh>Nombre</MudTh>
                         <MudTh>Vigencia</MudTh>
