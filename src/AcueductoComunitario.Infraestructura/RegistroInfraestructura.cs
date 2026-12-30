@@ -56,6 +56,7 @@ public static class RegistroInfraestructura
         servicios.AddScoped<IUnidadDeTrabajo>(sp => sp.GetRequiredService<AcueductoDbContext>());
 
         servicios.AddSingleton<IAlmacenamiento, AlmacenamientoDisco>();
+        servicios.AddSingleton<Aplicacion.Facturacion.IGeneradorPdfFactura, Facturacion.GeneradorPdfFacturaQuestPdf>();
 
         var identidad = servicios.AddIdentityCore<Usuario>(o =>
             {
