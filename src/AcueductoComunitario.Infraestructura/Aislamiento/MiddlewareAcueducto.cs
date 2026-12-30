@@ -4,6 +4,7 @@ using AcueductoComunitario.Compartido;
 using AcueductoComunitario.Infraestructura.Identidad;
 using AcueductoComunitario.Infraestructura.Persistencia;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -22,9 +23,10 @@ public sealed class MiddlewareAcueducto(RequestDelegate siguiente, IOptions<Opci
     {
         if (_opciones.Modo == ModoOperacion.Local)
         {
-            if (_opciones.AcueductoLocalId is not int local)
-                throw new InvalidOperationException("Modo Local requiere AcueductoComunitario:AcueductoLocalId en la configuración.");
-            actual.Fijar(local);
+            // Sin acueducto todavía (instalación recién creada) la petición sigue sin fijar: es lo que
+            // deja llegar a la configuración inicial, que es quien lo crea.
+            if (await http.RequestServices.GetRequiredService<AcueductoLocal>().IdAsync(db, http.RequestAborted) is int local)
+                actual.Fijar(local);
             await siguiente(http);
             return;
         }

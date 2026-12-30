@@ -38,6 +38,7 @@ public sealed class PruebasSesion : IDisposable
         servicios.AddIdentityCore<Usuario>(o => { o.Password.RequiredLength = 10; o.User.RequireUniqueEmail = true; })
             .AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<AcueductoDbContext>();
+        servicios.AddSingleton<AcueductoLocal>();
         servicios.AddScoped<ServicioSesion>();
         _servicios = servicios.BuildServiceProvider();
     }

@@ -2,6 +2,7 @@ using System.Security.Claims;
 using AcueductoComunitario.Compartido;
 using AcueductoComunitario.Dominio.Acueductos;
 using AcueductoComunitario.Dominio.Seguridad;
+using AcueductoComunitario.Infraestructura.Aislamiento;
 using AcueductoComunitario.Infraestructura.Persistencia;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -21,9 +22,15 @@ public sealed record ResultadoValidacion(Usuario? Usuario, string? Error)
 public sealed class ServicioSesion(
     UserManager<Usuario> usuarios,
     AcueductoDbContext db,
-    IOptions<OpcionesSistema> opciones)
+    IOptions<OpcionesSistema> opciones,
+    AcueductoLocal local)
 {
     private readonly OpcionesSistema _opciones = opciones.Value;
+
+    /// <summary>En modo Local, el acueducto de esta instalación; null mientras la base no tenga ninguno.</summary>
+    public Task<int?> AcueductoLocalAsync(CancellationToken ct = default) => local.IdAsync(db, ct);
+
+    public void FijarAcueductoLocal(int acueductoId) => local.Fijar(acueductoId);
 
     /// <summary>Valida correo y contraseña; bloquea la cuenta tras 5 intentos fallidos (Lockout de Identity).</summary>
     public async Task<ResultadoValidacion> ValidarAsync(string correo, string contrasena)

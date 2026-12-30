@@ -25,6 +25,7 @@ public static class RegistroInfraestructura
         servicios.Configure<OpcionesSistema>(configuracion.GetSection(OpcionesSistema.Seccion));
 
         servicios.AddScoped<IAcueductoActual, AcueductoActual>();
+        servicios.AddSingleton<AcueductoLocal>();
         if (esProcesoSinHttp)
         {
             servicios.AddScoped<IUsuarioActual, UsuarioSistema>();

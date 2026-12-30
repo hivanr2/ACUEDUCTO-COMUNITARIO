@@ -13,7 +13,7 @@
 <MudPaper Class="pa-6">
     <MudText Typo="Typo.h6" Class="mb-2">Primer administrador</MudText>
     <MudText Typo="Typo.body2" Class="mb-4">
-        La instalación está vacía. Este usuario será el administrador@(_nube ? " y el proveedor de la nube" : "").
+        La instalación está vacía. Este usuario será el administrador@(_nube ? " y el proveedor de la nube" : "")@(_pideAcueducto && !_nube ? ", y aquí se crea el acueducto de esta instalación" : "").
     </MudText>
 
     @if (!string.IsNullOrEmpty(Error))
@@ -24,14 +24,14 @@
     <form method="post" action="/configuracion-inicial" data-enhance="false">
         <AntiforgeryToken />
         <div class="d-flex flex-column gap-4">
-            @if (_nube)
+            @if (_pideAcueducto)
             {
                 <label>
                     <MudText Typo="Typo.body2">Nombre del acueducto</MudText>
                     <input name="nombreAcueducto" required maxlength="150" class="pa-3" style="width:100%; border:1px solid var(--mud-palette-lines-inputs); border-radius:4px;" />
                 </label>
                 <label>
-                    <MudText Typo="Typo.body2">Código del acueducto (letras, dígitos y guiones; será el subdominio)</MudText>
+                    <MudText Typo="Typo.body2">Código del acueducto (letras, dígitos y guiones@(_nube ? "; será el subdominio" : ""))</MudText>
                     <input name="codigoAcueducto" required maxlength="40" pattern="[A-Za-z0-9-]+" class="pa-3" style="width:100%; border:1px solid var(--mud-palette-lines-inputs); border-radius:4px;" />
                 </label>
             }
@@ -57,11 +57,17 @@
     public string? Error { get; set; }
 
     private bool _nube;
+    private bool _pideAcueducto;
 
     protected override async Task OnInitializedAsync()
     {
         _nube = Opciones.Value.Modo == ModoOperacion.Nube;
         if (await Sesion.HayAlgunUsuarioAsync())
+        {
             Navegacion.NavigateTo("/ingresar", forceLoad: true);
+            return;
+        }
+        // En Nube siempre se crea el primer acueducto; en Local solo si el instalador no lo dejó creado.
+        _pideAcueducto = _nube || await Sesion.AcueductoLocalAsync() is null;
     }
 }

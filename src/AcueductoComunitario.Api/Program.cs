@@ -62,7 +62,8 @@ api.MapGet("/salud", () => Results.Ok(new { estado = "ok", version = typeof(Prog
 // Sesión: correo + contraseña → JWT de acceso (15 min) + refresh (30 días, rotación en cada uso).
 api.MapPost("/sesion", async (
         [FromBody] IniciarSesionDto dto, UserManager<Usuario> usuarios, SignInManager<Usuario> ingreso, EmisorJwt emisor,
-        AcueductoComunitario.Infraestructura.Persistencia.AcueductoDbContext db, IOptions<OpcionesSistema> sistema, CancellationToken ct) =>
+        AcueductoComunitario.Infraestructura.Persistencia.AcueductoDbContext db, IOptions<OpcionesSistema> sistema,
+        AcueductoComunitario.Infraestructura.Aislamiento.AcueductoLocal acueductoLocal, CancellationToken ct) =>
     {
         var usuario = await usuarios.FindByEmailAsync(dto.Correo);
         if (usuario is null || !usuario.Activo) return Results.Unauthorized();
@@ -75,8 +76,10 @@ api.MapPost("/sesion", async (
         int acueductoId;
         if (sistema.Value.Modo == ModoOperacion.Local)
         {
-            acueductoId = sistema.Value.AcueductoLocalId
-                ?? throw new InvalidOperationException("Modo Local requiere AcueductoComunitario:AcueductoLocalId.");
+            var local = await acueductoLocal.IdAsync(db, ct);
+            if (local is null)
+                return Results.Problem("La instalación no tiene acueducto: complete la configuración inicial en la aplicación web.", statusCode: StatusCodes.Status409Conflict);
+            acueductoId = local.Value;
         }
         else
         {

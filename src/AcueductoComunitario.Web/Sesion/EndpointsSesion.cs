@@ -40,7 +40,7 @@ public static class EndpointsSesion
         int? acueductoId;
         if (opciones.Value.Modo == ModoOperacion.Local)
         {
-            acueductoId = opciones.Value.AcueductoLocalId;
+            acueductoId = await sesion.AcueductoLocalAsync(ct);
         }
         else
         {
@@ -100,19 +100,23 @@ public static class EndpointsSesion
         if (await sesion.HayAlgunUsuarioAsync(ct))
             return Results.Redirect("/ingresar");
 
+        // En Local el acueducto ya puede existir (lo creó el instalador); si no, se crea aquí igual que
+        // en Nube. Lo que decide es la base, no la configuración.
         int acueductoId;
-        if (opciones.Value.Modo == ModoOperacion.Local)
+        var existente = opciones.Value.Modo == ModoOperacion.Local ? await sesion.AcueductoLocalAsync(ct) : null;
+        if (existente is int local)
         {
-            if (opciones.Value.AcueductoLocalId is not int local)
-                return Results.Redirect($"/configuracion-inicial?error={Uri.EscapeDataString("Falta AcueductoComunitario:AcueductoLocalId en la configuración.")}");
             acueductoId = local;
         }
         else
         {
-            var creacion = await mediador.EnviarAsync(new CrearAcueducto(nombreAcueducto ?? string.Empty, codigoAcueducto ?? string.Empty), ct);
+            if (string.IsNullOrWhiteSpace(nombreAcueducto) || string.IsNullOrWhiteSpace(codigoAcueducto))
+                return Results.Redirect($"/configuracion-inicial?error={Uri.EscapeDataString("Indique el nombre y el código del acueducto.")}");
+            var creacion = await mediador.EnviarAsync(new CrearAcueducto(nombreAcueducto, codigoAcueducto), ct);
             if (!creacion.Exito || creacion.Id is null)
                 return Results.Redirect($"/configuracion-inicial?error={Uri.EscapeDataString(creacion.Mensaje ?? "No se pudo crear el acueducto.")}");
             acueductoId = creacion.Id.Value;
+            if (opciones.Value.Modo == ModoOperacion.Local) sesion.FijarAcueductoLocal(acueductoId);
         }
 
         var resultado = await sesion.CrearPrimerAdministradorAsync(nombre, correo, contrasena, acueductoId, ct);
