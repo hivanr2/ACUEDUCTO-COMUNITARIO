@@ -6,6 +6,13 @@
 IF SCHEMA_ID(N'Seguridad') IS NULL EXEC(N'CREATE SCHEMA Seguridad');
 GO
 
+-- La política referencia la función con SCHEMABINDING: mientras exista, la función no se puede
+-- alterar ("Cannot ALTER ... because it is being referenced by object 'PoliticaAcueducto'").
+-- Por eso se suelta ANTES, y se vuelve a crear más abajo cubriendo las tablas de hoy.
+IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'PoliticaAcueducto')
+    EXEC(N'DROP SECURITY POLICY Seguridad.PoliticaAcueducto;');
+GO
+
 CREATE OR ALTER FUNCTION Seguridad.fnAcueductoPredicado(@AcueductoId int)
 RETURNS TABLE
 WITH SCHEMABINDING
@@ -17,12 +24,7 @@ GO
 
 -- Política sobre toda tabla de negocio con columna AcueductoId. Se regenera dinámicamente
 -- para no olvidar ninguna tabla nueva.
-DECLARE @sql nvarchar(max) = N'';
-IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'PoliticaAcueducto')
-    SET @sql = N'DROP SECURITY POLICY Seguridad.PoliticaAcueducto;';
-EXEC sp_executesql @sql;
-
-SET @sql = N'CREATE SECURITY POLICY Seguridad.PoliticaAcueducto ';
+DECLARE @sql nvarchar(max) = N'CREATE SECURITY POLICY Seguridad.PoliticaAcueducto ';
 SELECT @sql = @sql + N'
   ADD FILTER PREDICATE Seguridad.fnAcueductoPredicado(AcueductoId) ON ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) + N',
   ADD BLOCK  PREDICATE Seguridad.fnAcueductoPredicado(AcueductoId) ON ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) + N','
