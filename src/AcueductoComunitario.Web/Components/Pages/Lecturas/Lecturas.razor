@@ -1,0 +1,352 @@
+@page "/lecturas"
+@using AcueductoComunitario.Aplicacion.Lecturas
+@using AcueductoComunitario.Dominio.Ciclo
+
+<PageTitle>Lecturas · Acueducto Comunitario</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Lecturas</MudText>
+
+<MudPaper Class="pa-4 mb-4">
+    <MudGrid AlignItems="AlignItems.Center">
+        <MudItem xs="12" md="4">
+            <MudSelect T="int?" Value="_periodoId" ValueChanged="CambiarPeriodoAsync" Label="Periodo (planilla)" Dense="true">
+                @foreach (var p in _periodos)
+                {
+                    <MudSelectItem T="int?" Value="@p.Id">@p.Nombre · @p.Inicio.ToString("dd/MM/yyyy") a @p.Fin.ToString("dd/MM/yyyy") · @Estado(p.Estado)</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" md="3">
+            <MudSelect T="int?" Value="_rutaId" ValueChanged="CambiarRutaAsync" Label="Ruta" Dense="true">
+                <MudSelectItem T="int?" Value="@((int?)null)">Todas las rutas</MudSelectItem>
+                @foreach (var r in _rutas)
+                {
+                    <MudSelectItem T="int?" Value="@r.Id">@r.Nombre</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" md="5" Class="d-flex gap-2 flex-wrap">
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Download"
+                       Href="@UrlPlantilla" data-enhance-nav="false" Disabled="@(_periodoId is null)">
+                Descargar plantilla Excel
+            </MudButton>
+            <MudFileUpload T="IBrowserFile" FilesChanged="ImportarAsync" Accept=".xlsx" MaximumFileCount="1">
+                <CustomContent>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.UploadFile"
+                               Disabled="@(_periodoId is null || _importando)" OnClick="@context.OpenFilePickerAsync">
+                        @(_importando ? "Importando…" : "Importar Excel")
+                    </MudButton>
+                </CustomContent>
+            </MudFileUpload>
+        </MudItem>
+    </MudGrid>
+
+    @if (_resumen is not null)
+    {
+        <div class="d-flex gap-2 flex-wrap mt-3">
+            <MudChip T="string" Color="Color.Default" Icon="@Icons.Material.Filled.Home">@_resumen.Predios predios</MudChip>
+            <MudChip T="string" Color="Color.Success" Icon="@Icons.Material.Filled.Check">@_resumen.Leidos leídos</MudChip>
+            <MudChip T="string" Color="Color.Info" Icon="@Icons.Material.Filled.HourglassEmpty">@_resumen.Pendientes pendientes</MudChip>
+            <MudChip T="string" Color="@(_resumen.Dudosos > 0 ? Color.Warning : Color.Default)" Icon="@Icons.Material.Filled.Warning">@_resumen.Dudosos dudosas</MudChip>
+            @if (_resumen.SinMedidor > 0)
+            {
+                <MudChip T="string" Color="Color.Error" Icon="@Icons.Material.Outlined.Speed">@_resumen.SinMedidor sin medidor</MudChip>
+            }
+        </div>
+    }
+</MudPaper>
+
+@if (_informe is not null)
+{
+    <MudPaper Class="pa-4 mb-4">
+        <div class="d-flex align-center">
+            <MudText Typo="Typo.h6">Resultado de la importación</MudText>
+            <MudSpacer />
+            <MudIconButton Icon="@Icons.Material.Filled.Close" OnClick="@(() => _informe = null)" />
+        </div>
+        <MudText Typo="Typo.body2" Class="mb-2">
+            @_informe.FilasLeidas filas leídas · @_informe.Registradas registradas · @_informe.Corregidas corregidas ·
+            @_informe.Dudosas dudosas · @_informe.Rechazadas.Count rechazadas
+        </MudText>
+        @if (_informe.Rechazadas.Count > 0)
+        {
+            <MudTable Items="_informe.Rechazadas" Dense="true" Hover="true">
+                <HeaderContent>
+                    <MudTh>Fila</MudTh>
+                    <MudTh>Código o serial</MudTh>
+                    <MudTh>Motivo</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd>@context.Fila</MudTd>
+                    <MudTd>@context.Codigo</MudTd>
+                    <MudTd>@context.Motivo</MudTd>
+                </RowTemplate>
+            </MudTable>
+        }
+    </MudPaper>
+}
+
+@if (_mensaje is not null)
+{
+    <MudAlert Severity="@(_exito ? Severity.Success : Severity.Error)" Class="mb-3" CloseIconClicked="@(() => _mensaje = null)" ShowCloseIcon="true">@_mensaje</MudAlert>
+}
+
+@if (_periodoId is null)
+{
+    <MudAlert Severity="Severity.Info">Escoja un periodo. Si no hay ninguno, cree la planilla en <MudLink Href="/periodos">Planillas (periodos)</MudLink>.</MudAlert>
+}
+else if (_filas is null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else if (_filas.Count == 0)
+{
+    <MudAlert Severity="Severity.Info">No hay predios en esta ruta. Los predios se crean en <MudLink Href="/predios">Predios</MudLink>.</MudAlert>
+}
+else
+{
+    <MudPaper Class="pa-2">
+        <MudTable Items="_filas" Dense="true" Hover="true" FixedHeader="true" Height="calc(100vh - 360px)" RowClassFunc="ClaseFila">
+            <HeaderContent>
+                <MudTh>#</MudTh>
+                <MudTh>Código</MudTh>
+                <MudTh>Suscriptor</MudTh>
+                <MudTh>Dirección</MudTh>
+                <MudTh>Medidor</MudTh>
+                <MudTh Style="text-align:right">Anterior</MudTh>
+                <MudTh Style="width:140px">Lectura</MudTh>
+                <MudTh Style="text-align:right">Consumo m³</MudTh>
+                <MudTh>Categoría</MudTh>
+                <MudTh>Estado</MudTh>
+                <MudTh></MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>@context.OrdenEnRuta</MudTd>
+                <MudTd><b>@context.PredioCodigo</b></MudTd>
+                <MudTd>@context.SuscriptorNombre</MudTd>
+                <MudTd>@context.Direccion</MudTd>
+                <MudTd>@(context.MedidorSerial ?? "—")</MudTd>
+                <MudTd Style="text-align:right">@Numero(context.LecturaAnterior)</MudTd>
+                <MudTd>
+                    @if (context.PredioMedidorId is int tramo)
+                    {
+                        <MudNumericField T="decimal?" Value="ValorEditado(context)" ValueChanged="@(v => Guardar(context, v))"
+                                         Immediate="false" Min="0" Format="0.###" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                         Disabled="@(!_periodoAdmiteLecturas || _guardando.Contains(tramo))" HideSpinButtons="true" />
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Error">Sin medidor activo</MudText>
+                    }
+                </MudTd>
+                <MudTd Style="text-align:right">@Numero(context.ConsumoM3)</MudTd>
+                <MudTd>
+                    @if (context.CategoriaNombre is not null)
+                    {
+                        <MudChip T="string" Size="Size.Small" Style="@($"background:{context.CategoriaColor}; color:{ColorTexto(context.CategoriaColor)}")">@context.CategoriaNombre</MudChip>
+                    }
+                </MudTd>
+                <MudTd>
+                    @if (context.Estado == nameof(EstadoLectura.Dudosa))
+                    {
+                        <MudTooltip Text="@context.Observacion">
+                            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Icon="@Icons.Material.Filled.Warning">Dudosa</MudChip>
+                        </MudTooltip>
+                    }
+                    else if (context.Estado is not null)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="@(context.Estado == nameof(EstadoLectura.Confirmada) ? Color.Success : Color.Default)">@EstadoLecturaTexto(context.Estado)</MudChip>
+                    }
+                </MudTd>
+                <MudTd>
+                    @if (context.Estado == nameof(EstadoLectura.Dudosa) && _periodoAdmiteLecturas)
+                    {
+                        <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Success" OnClick="@(() => ConfirmarAsync(context))">Confirmar</MudButton>
+                    }
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+        <MudText Typo="Typo.caption" Class="pa-2 d-block">
+            La lectura se guarda al salir de la casilla o con Enter. Digitar un valor sobre una lectura ya registrada la corrige y conserva el valor original.
+        </MudText>
+    </MudPaper>
+}
+
+@code {
+    [Inject] private IMediador Mediador { get; set; } = default!;
+    [Inject] private ISnackbar Snackbar { get; set; } = default!;
+
+    private IReadOnlyList<PeriodoLecturaDto> _periodos = [];
+    private IReadOnlyList<RutaLecturaDto> _rutas = [];
+    private int? _periodoId;
+    private int? _rutaId;
+    private bool _periodoAdmiteLecturas;
+    private List<LecturaFilaDto>? _filas;
+    private ResumenLecturasDto? _resumen;
+    private InformeImportacionDto? _informe;
+    private string? _mensaje;
+    private bool _exito;
+    private bool _importando;
+    private readonly HashSet<int> _guardando = [];
+    private readonly Dictionary<int, decimal?> _editados = [];
+
+    private string UrlPlantilla => _periodoId is int p ? $"/lecturas/plantilla/{p}{(_rutaId is int r ? "?rutaId=" + r : "")}" : "#";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _periodos = await Mediador.ConsultarAsync(new PeriodosParaLectura());
+        _rutas = await Mediador.ConsultarAsync(new RutasParaLectura());
+        if (_periodos.Count > 0)
+            await CambiarPeriodoAsync(_periodos[0].Id);
+    }
+
+    private async Task CambiarPeriodoAsync(int? periodoId)
+    {
+        _periodoId = periodoId;
+        var periodo = _periodos.FirstOrDefault(p => p.Id == periodoId);
+        _periodoAdmiteLecturas = periodo is not null && periodo.Estado is nameof(EstadoPeriodo.Abierto) or nameof(EstadoPeriodo.EnLecturas);
+        _editados.Clear();
+        await CargarAsync();
+    }
+
+    private async Task CambiarRutaAsync(int? rutaId)
+    {
+        _rutaId = rutaId;
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        if (_periodoId is not int periodoId) { _filas = null; _resumen = null; return; }
+        _filas = null;
+        _filas = (await Mediador.ConsultarAsync(new LecturasDelPeriodo(periodoId, _rutaId))).ToList();
+        _resumen = await Mediador.ConsultarAsync(new ResumenDelPeriodo(periodoId));
+    }
+
+    private decimal? ValorEditado(LecturaFilaDto fila) =>
+        fila.PredioMedidorId is int t && _editados.TryGetValue(t, out var v) ? v : fila.Valor;
+
+    private async Task Guardar(LecturaFilaDto fila, decimal? valor)
+    {
+        if (fila.PredioMedidorId is not int tramo || _periodoId is not int periodoId) return;
+        _editados[tramo] = valor;
+        if (valor is null || valor == fila.Valor) return;
+
+        _guardando.Add(tramo);
+        try
+        {
+            var resultado = await Mediador.EnviarAsync(new RegistrarLectura(
+                periodoId, tramo, valor.Value, null, OrigenLectura.Web, Guid.NewGuid()));
+            if (!resultado.Exito)
+            {
+                Snackbar.Add($"{fila.PredioCodigo}: {resultado.Mensaje}", Severity.Error);
+                _editados[tramo] = fila.Valor;
+                return;
+            }
+
+            Reemplazar(fila with
+            {
+                LecturaId = resultado.LecturaId,
+                Valor = valor,
+                LecturaAnterior = resultado.LecturaAnterior ?? fila.LecturaAnterior,
+                ConsumoM3 = resultado.ConsumoM3,
+                CategoriaNombre = resultado.CategoriaNombre,
+                CategoriaColor = resultado.CategoriaColor,
+                Desperdicio = resultado.Desperdicio,
+                Estado = resultado.Estado,
+                Observacion = resultado.MotivoDudosa ?? fila.Observacion
+            });
+            _editados.Remove(tramo);
+            if (resultado.Dudosa)
+                Snackbar.Add($"{fila.PredioCodigo}: lectura dudosa. {resultado.MotivoDudosa}", Severity.Warning);
+            if (_periodoId is int p) _resumen = await Mediador.ConsultarAsync(new ResumenDelPeriodo(p));
+        }
+        finally
+        {
+            _guardando.Remove(tramo);
+        }
+    }
+
+    private async Task ConfirmarAsync(LecturaFilaDto fila)
+    {
+        if (fila.LecturaId is not int id) return;
+        var resultado = await Mediador.EnviarAsync(new ConfirmarLectura(id));
+        if (!resultado.Exito)
+        {
+            Snackbar.Add(resultado.Mensaje ?? "No se pudo confirmar.", Severity.Error);
+            return;
+        }
+        Reemplazar(fila with { Estado = nameof(EstadoLectura.Confirmada) });
+        if (_periodoId is int p) _resumen = await Mediador.ConsultarAsync(new ResumenDelPeriodo(p));
+    }
+
+    private void Reemplazar(LecturaFilaDto nueva)
+    {
+        if (_filas is null) return;
+        var i = _filas.FindIndex(f => f.PredioId == nueva.PredioId);
+        if (i >= 0) _filas[i] = nueva;
+    }
+
+    private async Task ImportarAsync(IBrowserFile? archivo)
+    {
+        if (archivo is null || _periodoId is not int periodoId) return;
+        _importando = true;
+        _informe = null;
+        try
+        {
+            using var flujo = archivo.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
+            using var memoria = new MemoryStream();
+            await flujo.CopyToAsync(memoria);
+            _informe = await Mediador.EnviarAsync(new ImportarLecturasExcel(periodoId, memoria.ToArray()));
+            _exito = _informe.Rechazadas.Count == 0;
+            _mensaje = _exito
+                ? $"Importación completa: {_informe.Registradas} registradas y {_informe.Corregidas} corregidas."
+                : $"Importación con {_informe.Rechazadas.Count} filas rechazadas; revise el detalle.";
+            await CargarAsync();
+        }
+        catch (Exception ex)
+        {
+            _exito = false;
+            _mensaje = "No se pudo importar el archivo: " + ex.Message;
+        }
+        finally
+        {
+            _importando = false;
+        }
+    }
+
+    private static string Numero(decimal? v) => v is decimal d ? d.ToString("0.###") : "—";
+
+    private static string Estado(string estado) => estado switch
+    {
+        nameof(EstadoPeriodo.Abierto) => "abierto",
+        nameof(EstadoPeriodo.EnLecturas) => "en lecturas",
+        nameof(EstadoPeriodo.Facturado) => "facturado",
+        _ => estado.ToLowerInvariant()
+    };
+
+    private static string EstadoLecturaTexto(string estado) => estado switch
+    {
+        nameof(EstadoLectura.Registrada) => "Registrada",
+        nameof(EstadoLectura.Corregida) => "Corregida",
+        nameof(EstadoLectura.Confirmada) => "Confirmada",
+        _ => estado
+    };
+
+    private static string ClaseFila(LecturaFilaDto fila, int indice) =>
+        fila.Estado == nameof(EstadoLectura.Dudosa) ? "mud-theme-warning-lighten" : string.Empty;
+
+    /// <summary>Texto oscuro sobre colores claros y claro sobre oscuros, para que el chip de la categoría se lea.</summary>
+    private static string ColorTexto(string? hex)
+    {
+        if (hex is null || hex.Length < 7) return "#000";
+        try
+        {
+            var r = Convert.ToInt32(hex.Substring(1, 2), 16);
+            var g = Convert.ToInt32(hex.Substring(3, 2), 16);
+            var b = Convert.ToInt32(hex.Substring(5, 2), 16);
+            return (r * 299 + g * 587 + b * 114) / 1000 > 140 ? "#000" : "#fff";
+        }
+        catch { return "#000"; }
+    }
+}
