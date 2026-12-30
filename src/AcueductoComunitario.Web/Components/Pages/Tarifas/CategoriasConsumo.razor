@@ -1,0 +1,88 @@
+@page "/categorias-consumo"
+@using AcueductoComunitario.Aplicacion.Tarifas
+@inject IMediador Mediador
+@inject ISnackbar Snackbar
+
+<PageTitle>Categorías de consumo · Acueducto Comunitario</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Categorías de consumo</MudText>
+<MudText Typo="Typo.body2" Class="mb-4">
+    Cada consumo del periodo cae en una categoría según sus m³, y ese color es el de las gráficas y los informes.
+    Las categorías cubren desde 0 sin huecos y la última queda abierta. Se guarda la tabla completa.
+</MudText>
+
+<MudPaper Class="pa-4">
+    @if (_filas is null)
+    {
+        <MudProgressLinear Indeterminate="true" />
+    }
+    else
+    {
+        <MudTable Items="_filas" Dense="true" Elevation="0">
+            <HeaderContent>
+                <MudTh>Color</MudTh><MudTh>Nombre</MudTh><MudTh>Desde (m³)</MudTh><MudTh>Hasta (m³)</MudTh><MudTh></MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>
+                    <div class="d-flex align-center">
+                        <span style="display:inline-block;width:22px;height:22px;border-radius:4px;border:1px solid #999;background:@context.Color" class="mr-2"></span>
+                        <MudTextField @bind-Value="context.Color" Style="width:110px" Placeholder="#RRGGBB" />
+                    </div>
+                </MudTd>
+                <MudTd><MudTextField @bind-Value="context.Nombre" /></MudTd>
+                <MudTd><MudNumericField @bind-Value="context.Desde" Min="0" /></MudTd>
+                <MudTd><MudNumericField @bind-Value="context.Hasta" Min="0" Placeholder="abierta" /></MudTd>
+                <MudTd><MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => _filas.Remove(context))" /></MudTd>
+            </RowTemplate>
+        </MudTable>
+        <div class="d-flex mt-3">
+            <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="Agregar">Agregar categoría</MudButton>
+            <MudSpacer />
+            <MudButton Variant="Variant.Text" OnClick="CargarAsync" Class="mr-2">Descartar cambios</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="GuardarAsync">Guardar</MudButton>
+        </div>
+    }
+</MudPaper>
+
+@code {
+    private sealed class Fila
+    {
+        public int? Id { get; set; }
+        public string Nombre { get; set; } = string.Empty;
+        public decimal Desde { get; set; }
+        public decimal? Hasta { get; set; }
+        public string Color { get; set; } = "#9E9E9E";
+    }
+
+    private List<Fila>? _filas;
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        var lista = await Mediador.ConsultarAsync(new ListarCategoriasConsumo());
+        _filas = lista.Select(c => new Fila { Id = c.Id, Nombre = c.Nombre, Desde = c.M3Desde, Hasta = c.M3Hasta, Color = c.Color }).ToList();
+    }
+
+    private void Agregar()
+    {
+        if (_filas is null) return;
+        var ultima = _filas.OrderBy(f => f.Desde).LastOrDefault();
+        var desde = 0m;
+        if (ultima is not null)
+        {
+            if (ultima.Hasta is null) ultima.Hasta = ultima.Desde + 10;
+            desde = ultima.Hasta.Value;
+        }
+        _filas.Add(new Fila { Desde = desde, Hasta = null });
+    }
+
+    private async Task GuardarAsync()
+    {
+        if (_filas is null) return;
+        var r = await Mediador.EnviarAsync(new GuardarCategoriasConsumo(
+            _filas.Select(f => new CategoriaConsumoEntrada(f.Id, f.Nombre, f.Desde, f.Hasta, f.Color)).ToList()));
+        Snackbar.Add(r.Exito ? "Categorías guardadas." : (r.Mensaje ?? "No se pudo guardar."), r.Exito ? Severity.Success : Severity.Error);
+        if (r.Exito) await CargarAsync();
+    }
+}

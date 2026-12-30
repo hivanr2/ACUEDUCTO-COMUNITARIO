@@ -1,0 +1,121 @@
+@page "/conceptos"
+@using AcueductoComunitario.Aplicacion.Tarifas
+@inject IMediador Mediador
+@inject ISnackbar Snackbar
+
+<PageTitle>Conceptos · Acueducto Comunitario</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Conceptos de facturación</MudText>
+<MudText Typo="Typo.body2" Class="mb-4">
+    Los conceptos del sistema (cargo fijo, consumo, subsidio…) los usa la liquidación y no se inactivan. Los del
+    acueducto (reconexión, matrícula, otros cobros) se crean aquí. El código no cambia: una factura ya lo lleva escrito.
+</MudText>
+
+<MudGrid>
+    <MudItem xs="12" md="4">
+        <MudPaper Class="pa-4">
+            <MudText Typo="Typo.h6" GutterBottom="true">@(_editandoId is null ? "Nuevo concepto" : "Editar concepto")</MudText>
+            <MudTextField @bind-Value="_codigo" Label="Código (letras, dígitos, guion)" Disabled="@(_editandoId is not null)" Required="true" />
+            <MudTextField @bind-Value="_nombre" Label="Nombre" Required="true" />
+            <MudTextField @bind-Value="_cuentaPuc" Label="Cuenta PUC (opcional)" />
+            <MudCheckBox T="bool" @bind-Value="_generaInteres" Label="Su saldo genera interés de mora" />
+            <div class="mt-3">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="GuardarAsync">@(_editandoId is null ? "Crear" : "Guardar")</MudButton>
+                @if (_editandoId is not null)
+                {
+                    <MudButton Variant="Variant.Text" OnClick="Limpiar" Class="ml-2">Cancelar</MudButton>
+                }
+            </div>
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="12" md="8">
+        <MudPaper Class="pa-4">
+            <div class="d-flex align-center mb-2">
+                <MudText Typo="Typo.h6">Conceptos</MudText>
+                <MudSpacer />
+                <MudCheckBox T="bool" Value="_incluirInactivos" ValueChanged="AlternarInactivosAsync" Label="Ver inactivos" />
+            </div>
+            @if (_conceptos is null)
+            {
+                <MudProgressLinear Indeterminate="true" />
+            }
+            else
+            {
+                <MudTable Items="_conceptos" Dense="true" Hover="true">
+                    <HeaderContent>
+                        <MudTh>Código</MudTh><MudTh>Nombre</MudTh><MudTh>Cuenta PUC</MudTh><MudTh>Interés</MudTh><MudTh>Origen</MudTh><MudTh>Estado</MudTh><MudTh></MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd><code>@context.Codigo</code></MudTd>
+                        <MudTd>@context.Nombre</MudTd>
+                        <MudTd>@(context.CuentaPuc ?? "—")</MudTd>
+                        <MudTd>@(context.GeneraInteres ? "Sí" : "No")</MudTd>
+                        <MudTd>@(context.EsDelSistema ? "Sistema" : "Acueducto")</MudTd>
+                        <MudTd><MudChip T="string" Size="Size.Small" Color="@(context.Activo ? Color.Success : Color.Default)">@(context.Activo ? "Activo" : "Inactivo")</MudChip></MudTd>
+                        <MudTd>
+                            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => Editar(context))" />
+                            @if (!context.EsDelSistema)
+                            {
+                                <MudIconButton Icon="@(context.Activo ? Icons.Material.Filled.Block : Icons.Material.Filled.CheckCircle)" Size="Size.Small"
+                                               title="@(context.Activo ? "Inactivar" : "Activar")" OnClick="@(() => CambiarEstadoAsync(context))" />
+                            }
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+            }
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private IReadOnlyList<ConceptoDto>? _conceptos;
+    private bool _incluirInactivos;
+    private int? _editandoId;
+    private string _codigo = string.Empty;
+    private string _nombre = string.Empty;
+    private string? _cuentaPuc;
+    private bool _generaInteres = true;
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private async Task CargarAsync() => _conceptos = await Mediador.ConsultarAsync(new ListarConceptos(_incluirInactivos));
+
+    private async Task AlternarInactivosAsync(bool valor)
+    {
+        _incluirInactivos = valor;
+        await CargarAsync();
+    }
+
+    private void Editar(ConceptoDto c)
+    {
+        _editandoId = c.Id;
+        _codigo = c.Codigo;
+        _nombre = c.Nombre;
+        _cuentaPuc = c.CuentaPuc;
+        _generaInteres = c.GeneraInteres;
+    }
+
+    private void Limpiar()
+    {
+        _editandoId = null;
+        _codigo = _nombre = string.Empty;
+        _cuentaPuc = null;
+        _generaInteres = true;
+    }
+
+    private async Task GuardarAsync()
+    {
+        var r = _editandoId is int id
+            ? await Mediador.EnviarAsync(new EditarConcepto(id, _nombre, _cuentaPuc, _generaInteres))
+            : await Mediador.EnviarAsync(new CrearConcepto(_codigo, _nombre, _cuentaPuc, _generaInteres));
+        Snackbar.Add(r.Exito ? "Concepto guardado." : (r.Mensaje ?? "No se pudo guardar."), r.Exito ? Severity.Success : Severity.Error);
+        if (r.Exito) { Limpiar(); await CargarAsync(); }
+    }
+
+    private async Task CambiarEstadoAsync(ConceptoDto c)
+    {
+        var r = await Mediador.EnviarAsync(new CambiarEstadoConcepto(c.Id, !c.Activo));
+        Snackbar.Add(r.Exito ? (c.Activo ? "Concepto inactivado." : "Concepto activado.") : (r.Mensaje ?? "No se pudo cambiar."), r.Exito ? Severity.Success : Severity.Error);
+        if (r.Exito) await CargarAsync();
+    }
+}
