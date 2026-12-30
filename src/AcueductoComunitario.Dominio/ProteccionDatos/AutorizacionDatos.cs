@@ -14,8 +14,11 @@ public enum TipoAutorizacion
 /// </summary>
 public class AutorizacionDatos : EntidadDeAcueducto
 {
-    /// <summary>Tipo y número de documento del titular; el predio se liga en la fase 1.</summary>
+    /// <summary>Tipo y número de documento del titular.</summary>
     public string DocumentoTitular { get; set; } = string.Empty;
+
+    /// <summary>Predio al que aplica, si se registró para uno; null para una autorización general del titular.</summary>
+    public int? PredioId { get; set; }
     public string NombreTitular { get; set; } = string.Empty;
 
     public TipoAutorizacion Tipo { get; set; }

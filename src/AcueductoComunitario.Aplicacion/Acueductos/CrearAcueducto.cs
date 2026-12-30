@@ -21,7 +21,7 @@ public sealed class CrearAcueductoValidador : AbstractValidator<CrearAcueducto>
     }
 }
 
-public sealed class CrearAcueductoManejador(IUnidadDeTrabajo udt, IReloj reloj, IValidator<CrearAcueducto> validador)
+public sealed class CrearAcueductoManejador(IUnidadDeTrabajo udt, IReloj reloj, IValidator<CrearAcueducto> validador, IMediador mediador)
     : IManejadorComando<CrearAcueducto, ResultadoDto>
 {
     public async Task<ResultadoDto> ManejarAsync(CrearAcueducto comando, CancellationToken ct)
@@ -46,6 +46,9 @@ public sealed class CrearAcueductoManejador(IUnidadDeTrabajo udt, IReloj reloj, 
                 : new Licencia { AcueductoId = acueducto.Id, Plan = comando.Plan, VigenteDesde = hoy, VigenteHasta = hoy.AddYears(1) };
             udt.Agregar(licencia);
             await udt.GuardarAsync(ct);
+
+            // Conceptos del sistema, categorías de consumo y medios de pago con los que nace todo acueducto.
+            await mediador.EnviarAsync(new SembrarCatalogos(acueducto.Id), ct);
 
             return ResultadoDto.Ok(acueducto.Id);
         }

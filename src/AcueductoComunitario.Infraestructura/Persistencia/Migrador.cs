@@ -42,6 +42,7 @@ public static class Migrador
             log.LogInformation("Aplicando {Cantidad} migraciones: {Migraciones}", pendientes.Count, string.Join(", ", pendientes));
             await db.Database.MigrateAsync(ct);
             log.LogInformation("Migraciones aplicadas");
+            await SembrarCatalogosAsync(servicios, log, ct);
         }
         catch (SqlException ex)
         {
@@ -51,6 +52,27 @@ public static class Migrador
                 "la barra va doble en JSON y el servicio SQL Server Browser debe estar corriendo)",
                 cadena.DataSource, ex.Message);
             throw;
+        }
+    }
+
+    /// <summary>
+    /// Después de una migración, pone al día los catálogos con los que nace todo acueducto (conceptos del
+    /// sistema, categorías de consumo, medios de pago): un acueducto creado antes de que existieran los
+    /// recibe aquí. Cada acueducto en su propio ámbito, porque el acueducto en contexto se fija una vez.
+    /// </summary>
+    private static async Task SembrarCatalogosAsync(IServiceProvider servicios, ILogger log, CancellationToken ct)
+    {
+        List<int> ids;
+        using (var scope = servicios.CreateScope())
+            ids = await scope.ServiceProvider.GetRequiredService<AcueductoDbContext>().AcueductosSet
+                .Where(a => a.Activo).Select(a => a.Id).ToListAsync(ct);
+
+        foreach (var id in ids)
+        {
+            using var scope = servicios.CreateScope();
+            var mediador = scope.ServiceProvider.GetRequiredService<Aplicacion.Comun.IMediador>();
+            var agregados = await mediador.EnviarAsync(new Aplicacion.Acueductos.SembrarCatalogos(id), ct);
+            if (agregados > 0) log.LogInformation("Acueducto {Id}: {Cantidad} elementos de catálogo agregados", id, agregados);
         }
     }
 

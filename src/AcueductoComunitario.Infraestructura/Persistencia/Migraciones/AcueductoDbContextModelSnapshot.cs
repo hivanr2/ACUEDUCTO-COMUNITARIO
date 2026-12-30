@@ -183,6 +183,528 @@ namespace AcueductoComunitario.Infraestructura.Persistencia.Migraciones
                     b.ToTable("Auditoria", (string)null);
                 });
 
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Ciclo.CategoriaConsumo", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AcueductoId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(9)
+                        .HasColumnType("nvarchar(9)");
+
+                    b.Property<decimal>("M3Desde")
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<decimal?>("M3Hasta")
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcueductoId");
+
+                    b.HasIndex("AcueductoId", "Orden");
+
+                    b.ToTable("CategoriaConsumo", (string)null);
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Ciclo.Consumo", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AcueductoId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Autoconsumo")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("CategoriaConsumoId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Desperdicio")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal>("LecturaActual")
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<decimal>("LecturaAnterior")
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<int>("LecturaId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("M3")
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<int>("PeriodoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PredioId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("PromedioAnterior")
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcueductoId");
+
+                    b.HasIndex("CategoriaConsumoId");
+
+                    b.HasIndex("LecturaId")
+                        .IsUnique();
+
+                    b.HasIndex("PredioId");
+
+                    b.HasIndex("PeriodoId", "PredioId")
+                        .IsUnique();
+
+                    b.ToTable("Consumo", (string)null);
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Ciclo.Lectura", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AcueductoId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ClaveIdempotencia")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("ConfianzaOcr")
+                        .HasColumnType("decimal(7,4)");
+
+                    b.Property<string>("CorregidaPorUsuarioId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime?>("CorregidaUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Estado")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("FechaUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal?>("Latitud")
+                        .HasColumnType("decimal(9,6)");
+
+                    b.Property<string>("LectorUsuarioId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<decimal?>("Longitud")
+                        .HasColumnType("decimal(9,6)");
+
+                    b.Property<string>("Observacion")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("Origen")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PeriodoId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("PrecisionGps")
+                        .HasColumnType("decimal(9,2)");
+
+                    b.Property<int>("PredioMedidorId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RutaFoto")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal>("Valor")
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<decimal?>("ValorOcr")
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<decimal?>("ValorOriginal")
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcueductoId");
+
+                    b.HasIndex("ClaveIdempotencia")
+                        .IsUnique();
+
+                    b.HasIndex("PredioMedidorId");
+
+                    b.HasIndex("PeriodoId", "PredioMedidorId")
+                        .IsUnique();
+
+                    b.ToTable("Lectura", (string)null);
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Ciclo.Periodo", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AcueductoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Estado")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("Fin")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("Inicio")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("Mantenimiento")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<int>("Numero")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("PagoOportuno")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Periodicidad")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("Suspension")
+                        .HasColumnType("date");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcueductoId");
+
+                    b.HasIndex("AcueductoId", "Numero")
+                        .IsUnique();
+
+                    b.ToTable("Periodo", (string)null);
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Facturacion.EnvioFactura", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AcueductoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Canal")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Destinatario")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("Estado")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FacturaId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Intentos")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UltimoIntentoUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcueductoId");
+
+                    b.HasIndex("FacturaId", "Canal");
+
+                    b.ToTable("EnvioFactura", (string)null);
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Facturacion.Factura", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AcueductoId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("ConsumoM3")
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<string>("Direccion")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("EmisionUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Estado")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Estrato")
+                        .HasColumnType("int");
+
+                    b.Property<string>("HashPdf")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<decimal>("Interes")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("LecturaActual")
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<decimal>("LecturaAnterior")
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<long>("Numero")
+                        .HasColumnType("bigint");
+
+                    b.Property<decimal>("Otros")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("PeriodoId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PredioCodigo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int>("PredioId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RutaPdf")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal>("Saldo")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("SaldoAnterior")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<bool>("SinAutorizacionDatos")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal>("Subsidio")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("Subtotal")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("SuscriptorId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SuscriptorNombre")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateOnly>("Suspension")
+                        .HasColumnType("date");
+
+                    b.Property<string>("TarifaAplicadaJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("TarifaId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Total")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateOnly>("Vencimiento")
+                        .HasColumnType("date");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcueductoId");
+
+                    b.HasIndex("SuscriptorId");
+
+                    b.HasIndex("TarifaId");
+
+                    b.HasIndex("AcueductoId", "Numero")
+                        .IsUnique();
+
+                    b.HasIndex("PeriodoId", "PredioId")
+                        .IsUnique();
+
+                    b.HasIndex("PredioId", "Estado");
+
+                    b.ToTable("Factura", (string)null);
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Facturacion.FacturaDetalle", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AcueductoId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Cantidad")
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<string>("ConceptoCodigo")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("ConceptoNombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("FacturaId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Rango")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Valor")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("ValorUnitario")
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcueductoId");
+
+                    b.HasIndex("FacturaId");
+
+                    b.ToTable("FacturaDetalle", (string)null);
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Facturacion.NotaAjuste", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AcueductoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FacturaId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("FechaUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("UsuarioId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<decimal>("Valor")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcueductoId");
+
+                    b.HasIndex("FacturaId");
+
+                    b.ToTable("NotaAjuste", (string)null);
+                });
+
             modelBuilder.Entity("AcueductoComunitario.Dominio.ProteccionDatos.AutorizacionDatos", b =>
                 {
                     b.Property<int>("Id")
@@ -207,6 +729,9 @@ namespace AcueductoComunitario.Infraestructura.Persistencia.Migraciones
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<int?>("PredioId")
+                        .HasColumnType("int");
+
                     b.Property<string>("RutaEvidencia")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -230,6 +755,8 @@ namespace AcueductoComunitario.Infraestructura.Persistencia.Migraciones
                     b.HasKey("Id");
 
                     b.HasIndex("AcueductoId");
+
+                    b.HasIndex("PredioId");
 
                     b.HasIndex("AcueductoId", "DocumentoTitular");
 
@@ -272,6 +799,219 @@ namespace AcueductoComunitario.Infraestructura.Persistencia.Migraciones
                         .IsUnique();
 
                     b.ToTable("PoliticaTratamiento", (string)null);
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Recaudo.CajaSesion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AcueductoId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("AperturaUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("Base")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("CajeroUsuarioId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime?>("CierreUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal?>("Contado")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("Diferencia")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("Esperado")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("Estado")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Observacion")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcueductoId");
+
+                    b.HasIndex("AcueductoId", "CajeroUsuarioId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_CajaSesion_Abierta")
+                        .HasFilter("[Estado] = 1");
+
+                    b.ToTable("CajaSesion", (string)null);
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Recaudo.MedioPago", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("AcueductoId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CuentaPuc")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<bool>("ExigeComprobante")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcueductoId");
+
+                    b.HasIndex("AcueductoId", "Nombre")
+                        .IsUnique();
+
+                    b.ToTable("MedioPago", (string)null);
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Recaudo.Pago", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AcueductoId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("CajaSesionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Comprobante")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<int>("Estado")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("FechaUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("MedioPagoId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Observacion")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("Origen")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PredioId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ReversaDeId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("SaldoAFavor")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("UsuarioId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<decimal>("Valor")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcueductoId");
+
+                    b.HasIndex("CajaSesionId");
+
+                    b.HasIndex("MedioPagoId");
+
+                    b.HasIndex("ReversaDeId");
+
+                    b.HasIndex("PredioId", "FechaUtc");
+
+                    b.HasIndex("AcueductoId", "MedioPagoId", "Comprobante")
+                        .IsUnique()
+                        .HasFilter("[Comprobante] IS NOT NULL");
+
+                    b.ToTable("Pago", (string)null);
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Recaudo.PagoAplicacion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AcueductoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FacturaId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PagoId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Valor")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcueductoId");
+
+                    b.HasIndex("FacturaId");
+
+                    b.HasIndex("PagoId");
+
+                    b.ToTable("PagoAplicacion", (string)null);
                 });
 
             modelBuilder.Entity("AcueductoComunitario.Dominio.Seguridad.Permiso", b =>
@@ -402,6 +1142,479 @@ namespace AcueductoComunitario.Infraestructura.Persistencia.Migraciones
                         .IsUnique();
 
                     b.ToTable("UsuarioAcueducto", (string)null);
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Suscriptores.Medidor", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("AcueductoId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Diametro")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateOnly?>("FechaInstalacion")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("LecturaInicial")
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<string>("Marca")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("Serial")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcueductoId");
+
+                    b.HasIndex("AcueductoId", "Serial")
+                        .IsUnique();
+
+                    b.ToTable("Medidor", (string)null);
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Suscriptores.Predio", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AcueductoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CategoriaUso")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Direccion")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("Estado")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Estrato")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("Latitud")
+                        .HasColumnType("decimal(9,6)");
+
+                    b.Property<decimal?>("Longitud")
+                        .HasColumnType("decimal(9,6)");
+
+                    b.Property<int>("OrdenEnRuta")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("RutaId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Sector")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("SuscriptorId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcueductoId");
+
+                    b.HasIndex("RutaId");
+
+                    b.HasIndex("SuscriptorId");
+
+                    b.HasIndex("AcueductoId", "Codigo")
+                        .IsUnique();
+
+                    b.HasIndex("AcueductoId", "RutaId", "OrdenEnRuta");
+
+                    b.ToTable("Predio", (string)null);
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Suscriptores.PredioMedidor", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Acta")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("AcueductoId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("Desde")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("Hasta")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("LecturaFinal")
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<int>("MedidorId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PredioId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcueductoId");
+
+                    b.HasIndex("MedidorId");
+
+                    b.HasIndex("PredioId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_PredioMedidor_Activo")
+                        .HasFilter("[Hasta] IS NULL");
+
+                    b.ToTable("PredioMedidor", (string)null);
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Suscriptores.Ruta", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Activa")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("AcueductoId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("LectorUsuarioId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcueductoId");
+
+                    b.HasIndex("AcueductoId", "Nombre")
+                        .IsUnique();
+
+                    b.ToTable("Ruta", (string)null);
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Suscriptores.Suscriptor", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("AcueductoId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("AnonimizadoUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Correo")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Direccion")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("NumeroDocumento")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Telefono")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int>("TipoDocumento")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcueductoId");
+
+                    b.HasIndex("AcueductoId", "NumeroDocumento")
+                        .IsUnique();
+
+                    b.ToTable("Suscriptor", (string)null);
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Tarifas.Concepto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("AcueductoId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("CuentaPuc")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<bool>("EsDelSistema")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("GeneraInteres")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcueductoId");
+
+                    b.HasIndex("AcueductoId", "Codigo")
+                        .IsUnique();
+
+                    b.ToTable("Concepto", (string)null);
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Tarifas.Tarifa", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AcueductoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Estado")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<decimal>("TasaInteresMoraMensual")
+                        .HasColumnType("decimal(7,4)");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateOnly>("VigenteDesde")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("VigenteHasta")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcueductoId");
+
+                    b.HasIndex("AcueductoId", "VigenteDesde");
+
+                    b.ToTable("Tarifa", (string)null);
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Tarifas.TarifaCargoFijo", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AcueductoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CategoriaUso")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Estrato")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TarifaId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Valor")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcueductoId");
+
+                    b.HasIndex("TarifaId", "CategoriaUso", "Estrato")
+                        .IsUnique();
+
+                    b.ToTable("TarifaCargoFijo", (string)null);
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Tarifas.TarifaRango", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AcueductoId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("M3Desde")
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<decimal?>("M3Hasta")
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<int>("TarifaId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("ValorM3")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcueductoId");
+
+                    b.HasIndex("TarifaId", "M3Desde")
+                        .IsUnique();
+
+                    b.ToTable("TarifaRango", (string)null);
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Tarifas.TarifaSubsidio", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AcueductoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CategoriaUso")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Estrato")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Porcentaje")
+                        .HasColumnType("decimal(7,4)");
+
+                    b.Property<int>("TarifaId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcueductoId");
+
+                    b.HasIndex("TarifaId", "CategoriaUso", "Estrato")
+                        .IsUnique();
+
+                    b.ToTable("TarifaSubsidio", (string)null);
                 });
 
             modelBuilder.Entity("AcueductoComunitario.Infraestructura.Identidad.Usuario", b =>
@@ -621,11 +1834,204 @@ namespace AcueductoComunitario.Infraestructura.Persistencia.Migraciones
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Ciclo.Consumo", b =>
+                {
+                    b.HasOne("AcueductoComunitario.Dominio.Ciclo.CategoriaConsumo", null)
+                        .WithMany()
+                        .HasForeignKey("CategoriaConsumoId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("AcueductoComunitario.Dominio.Ciclo.Lectura", null)
+                        .WithMany()
+                        .HasForeignKey("LecturaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AcueductoComunitario.Dominio.Suscriptores.Predio", null)
+                        .WithMany()
+                        .HasForeignKey("PredioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Ciclo.Lectura", b =>
+                {
+                    b.HasOne("AcueductoComunitario.Dominio.Ciclo.Periodo", null)
+                        .WithMany()
+                        .HasForeignKey("PeriodoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AcueductoComunitario.Dominio.Suscriptores.PredioMedidor", null)
+                        .WithMany()
+                        .HasForeignKey("PredioMedidorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Facturacion.EnvioFactura", b =>
+                {
+                    b.HasOne("AcueductoComunitario.Dominio.Facturacion.Factura", null)
+                        .WithMany()
+                        .HasForeignKey("FacturaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Facturacion.Factura", b =>
+                {
+                    b.HasOne("AcueductoComunitario.Dominio.Ciclo.Periodo", null)
+                        .WithMany()
+                        .HasForeignKey("PeriodoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AcueductoComunitario.Dominio.Suscriptores.Predio", null)
+                        .WithMany()
+                        .HasForeignKey("PredioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AcueductoComunitario.Dominio.Suscriptores.Suscriptor", null)
+                        .WithMany()
+                        .HasForeignKey("SuscriptorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AcueductoComunitario.Dominio.Tarifas.Tarifa", null)
+                        .WithMany()
+                        .HasForeignKey("TarifaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Facturacion.FacturaDetalle", b =>
+                {
+                    b.HasOne("AcueductoComunitario.Dominio.Facturacion.Factura", null)
+                        .WithMany("Detalles")
+                        .HasForeignKey("FacturaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Facturacion.NotaAjuste", b =>
+                {
+                    b.HasOne("AcueductoComunitario.Dominio.Facturacion.Factura", null)
+                        .WithMany()
+                        .HasForeignKey("FacturaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.ProteccionDatos.AutorizacionDatos", b =>
+                {
+                    b.HasOne("AcueductoComunitario.Dominio.Suscriptores.Predio", null)
+                        .WithMany()
+                        .HasForeignKey("PredioId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Recaudo.Pago", b =>
+                {
+                    b.HasOne("AcueductoComunitario.Dominio.Recaudo.CajaSesion", null)
+                        .WithMany()
+                        .HasForeignKey("CajaSesionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AcueductoComunitario.Dominio.Recaudo.MedioPago", null)
+                        .WithMany()
+                        .HasForeignKey("MedioPagoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AcueductoComunitario.Dominio.Suscriptores.Predio", null)
+                        .WithMany()
+                        .HasForeignKey("PredioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AcueductoComunitario.Dominio.Recaudo.Pago", null)
+                        .WithMany()
+                        .HasForeignKey("ReversaDeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Recaudo.PagoAplicacion", b =>
+                {
+                    b.HasOne("AcueductoComunitario.Dominio.Facturacion.Factura", null)
+                        .WithMany()
+                        .HasForeignKey("FacturaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AcueductoComunitario.Dominio.Recaudo.Pago", null)
+                        .WithMany("Aplicaciones")
+                        .HasForeignKey("PagoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("AcueductoComunitario.Dominio.Seguridad.UsuarioAcueducto", b =>
                 {
                     b.HasOne("AcueductoComunitario.Dominio.Acueductos.Acueducto", null)
                         .WithMany()
                         .HasForeignKey("AcueductoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Suscriptores.Predio", b =>
+                {
+                    b.HasOne("AcueductoComunitario.Dominio.Suscriptores.Ruta", null)
+                        .WithMany()
+                        .HasForeignKey("RutaId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("AcueductoComunitario.Dominio.Suscriptores.Suscriptor", null)
+                        .WithMany()
+                        .HasForeignKey("SuscriptorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Suscriptores.PredioMedidor", b =>
+                {
+                    b.HasOne("AcueductoComunitario.Dominio.Suscriptores.Medidor", null)
+                        .WithMany()
+                        .HasForeignKey("MedidorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AcueductoComunitario.Dominio.Suscriptores.Predio", null)
+                        .WithMany()
+                        .HasForeignKey("PredioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Tarifas.TarifaCargoFijo", b =>
+                {
+                    b.HasOne("AcueductoComunitario.Dominio.Tarifas.Tarifa", null)
+                        .WithMany("CargosFijos")
+                        .HasForeignKey("TarifaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Tarifas.TarifaRango", b =>
+                {
+                    b.HasOne("AcueductoComunitario.Dominio.Tarifas.Tarifa", null)
+                        .WithMany("Rangos")
+                        .HasForeignKey("TarifaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Tarifas.TarifaSubsidio", b =>
+                {
+                    b.HasOne("AcueductoComunitario.Dominio.Tarifas.Tarifa", null)
+                        .WithMany("Subsidios")
+                        .HasForeignKey("TarifaId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -679,6 +2085,25 @@ namespace AcueductoComunitario.Infraestructura.Persistencia.Migraciones
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Facturacion.Factura", b =>
+                {
+                    b.Navigation("Detalles");
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Recaudo.Pago", b =>
+                {
+                    b.Navigation("Aplicaciones");
+                });
+
+            modelBuilder.Entity("AcueductoComunitario.Dominio.Tarifas.Tarifa", b =>
+                {
+                    b.Navigation("CargosFijos");
+
+                    b.Navigation("Rangos");
+
+                    b.Navigation("Subsidios");
                 });
 #pragma warning restore 612, 618
         }

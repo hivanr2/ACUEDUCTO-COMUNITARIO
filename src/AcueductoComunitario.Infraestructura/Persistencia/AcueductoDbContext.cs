@@ -2,6 +2,11 @@ using System.Linq.Expressions;
 using AcueductoComunitario.Aplicacion.Comun;
 using AcueductoComunitario.Dominio.Acueductos;
 using AcueductoComunitario.Dominio.Auditoria;
+using AcueductoComunitario.Dominio.Ciclo;
+using AcueductoComunitario.Dominio.Facturacion;
+using AcueductoComunitario.Dominio.Recaudo;
+using AcueductoComunitario.Dominio.Suscriptores;
+using AcueductoComunitario.Dominio.Tarifas;
 using AcueductoComunitario.Dominio.Comun;
 using AcueductoComunitario.Dominio.ProteccionDatos;
 using AcueductoComunitario.Dominio.Seguridad;
@@ -30,6 +35,27 @@ public class AcueductoDbContext(DbContextOptions<AcueductoDbContext> opciones, I
     public DbSet<RegistroAuditoria> AuditoriaSet => Set<RegistroAuditoria>();
     public DbSet<RefreshToken> RefreshTokensSet => Set<RefreshToken>();
 
+    // Fase 1 · ciclo comercial
+    public DbSet<Suscriptor> SuscriptoresSet => Set<Suscriptor>();
+    public DbSet<Predio> PrediosSet => Set<Predio>();
+    public DbSet<Ruta> RutasSet => Set<Ruta>();
+    public DbSet<Medidor> MedidoresSet => Set<Medidor>();
+    public DbSet<PredioMedidor> PrediosMedidoresSet => Set<PredioMedidor>();
+    public DbSet<Tarifa> TarifasSet => Set<Tarifa>();
+    public DbSet<Concepto> ConceptosSet => Set<Concepto>();
+    public DbSet<Periodo> PeriodosSet => Set<Periodo>();
+    public DbSet<Lectura> LecturasSet => Set<Lectura>();
+    public DbSet<Consumo> ConsumosSet => Set<Consumo>();
+    public DbSet<CategoriaConsumo> CategoriasConsumoSet => Set<CategoriaConsumo>();
+    public DbSet<Factura> FacturasSet => Set<Factura>();
+    public DbSet<FacturaDetalle> FacturasDetallesSet => Set<FacturaDetalle>();
+    public DbSet<NotaAjuste> NotasAjusteSet => Set<NotaAjuste>();
+    public DbSet<EnvioFactura> EnviosFacturaSet => Set<EnvioFactura>();
+    public DbSet<MedioPago> MediosPagoSet => Set<MedioPago>();
+    public DbSet<CajaSesion> CajasSesionesSet => Set<CajaSesion>();
+    public DbSet<Pago> PagosSet => Set<Pago>();
+    public DbSet<PagoAplicacion> PagosAplicacionesSet => Set<PagoAplicacion>();
+
     // IUnidadDeTrabajo
     public IQueryable<Acueducto> Acueductos => AcueductosSet;
     public IQueryable<Licencia> Licencias => LicenciasSet;
@@ -38,6 +64,25 @@ public class AcueductoDbContext(DbContextOptions<AcueductoDbContext> opciones, I
     public IQueryable<AutorizacionDatos> AutorizacionesDatos => AutorizacionesDatosSet;
     public IQueryable<PoliticaTratamiento> PoliticasTratamiento => PoliticasTratamientoSet;
     public IQueryable<RegistroAuditoria> Auditoria => AuditoriaSet;
+    public IQueryable<Suscriptor> Suscriptores => SuscriptoresSet;
+    public IQueryable<Predio> Predios => PrediosSet;
+    public IQueryable<Ruta> Rutas => RutasSet;
+    public IQueryable<Medidor> Medidores => MedidoresSet;
+    public IQueryable<PredioMedidor> PrediosMedidores => PrediosMedidoresSet;
+    public IQueryable<Tarifa> Tarifas => TarifasSet;
+    public IQueryable<Concepto> Conceptos => ConceptosSet;
+    public IQueryable<Periodo> Periodos => PeriodosSet;
+    public IQueryable<Lectura> Lecturas => LecturasSet;
+    public IQueryable<Consumo> Consumos => ConsumosSet;
+    public IQueryable<CategoriaConsumo> CategoriasConsumo => CategoriasConsumoSet;
+    public IQueryable<Factura> Facturas => FacturasSet;
+    public IQueryable<FacturaDetalle> FacturasDetalles => FacturasDetallesSet;
+    public IQueryable<NotaAjuste> NotasAjuste => NotasAjusteSet;
+    public IQueryable<EnvioFactura> EnviosFactura => EnviosFacturaSet;
+    public IQueryable<MedioPago> MediosPago => MediosPagoSet;
+    public IQueryable<CajaSesion> CajasSesiones => CajasSesionesSet;
+    public IQueryable<Pago> Pagos => PagosSet;
+    public IQueryable<PagoAplicacion> PagosAplicaciones => PagosAplicacionesSet;
 
     public void Agregar<T>(T entidad) where T : class => Add(entidad);
     public void Eliminar<T>(T entidad) where T : class => Remove(entidad);

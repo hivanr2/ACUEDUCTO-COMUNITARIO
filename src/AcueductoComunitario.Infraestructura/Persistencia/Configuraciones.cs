@@ -68,6 +68,8 @@ public sealed class AutorizacionDatosConfig : IEntityTypeConfiguration<Autorizac
         b.Property(a => a.VersionPolitica).HasMaxLength(20).IsRequired();
         b.Property(a => a.RutaEvidencia).HasMaxLength(500);
         b.HasIndex(a => new { a.AcueductoId, a.DocumentoTitular });
+        b.HasIndex(a => a.PredioId);
+        b.HasOne<AcueductoComunitario.Dominio.Suscriptores.Predio>().WithMany().HasForeignKey(a => a.PredioId).OnDelete(DeleteBehavior.SetNull);
     }
 }
 
