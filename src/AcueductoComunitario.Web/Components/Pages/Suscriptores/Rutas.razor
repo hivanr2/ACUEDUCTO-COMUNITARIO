@@ -1,0 +1,237 @@
+@page "/rutas"
+@using AcueductoComunitario.Aplicacion.Suscriptores
+@inject IMediador Mediador
+@inject ISnackbar Snackbar
+
+<PageTitle>Rutas de lectura · Acueducto Comunitario</PageTitle>
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-4">
+    <MudText Typo="Typo.h4">Rutas de lectura</MudText>
+    <MudSpacer />
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="Nueva">Nueva ruta</MudButton>
+</MudStack>
+
+@if (_form is not null)
+{
+    <MudPaper Class="pa-4 mb-4">
+        <MudText Typo="Typo.h6" GutterBottom="true">@(_form.Id == 0 ? "Nueva ruta" : $"Editar ruta {_form.Nombre}")</MudText>
+        <MudGrid>
+            <MudItem xs="12" md="5"><MudTextField @bind-Value="_form.Nombre" Label="Nombre" Required="true" MaxLength="100" /></MudItem>
+            <MudItem xs="12" md="5"><MudTextField @bind-Value="_form.Lector" Label="Lector asignado (usuario)" MaxLength="450" HelperText="Quien descarga la ruta en el celular" /></MudItem>
+        </MudGrid>
+        <MudStack Row="true" Class="mt-3">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Guardar" Disabled="_guardando">Guardar</MudButton>
+            <MudButton Variant="Variant.Text" OnClick="() => _form = null">Cancelar</MudButton>
+        </MudStack>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-3">@_error</MudAlert>
+        }
+    </MudPaper>
+}
+
+<MudGrid>
+    <MudItem xs="12" md="5">
+        <MudPaper Class="pa-4">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-2">
+                <MudText Typo="Typo.h6">Rutas</MudText>
+                <MudSpacer />
+                <MudSwitch T="bool" @bind-Value="_soloActivas" Label="Solo activas" Color="Color.Primary" @bind-Value:after="CargarRutas" />
+            </MudStack>
+            @if (_rutas is null)
+            {
+                <MudProgressLinear Indeterminate="true" />
+            }
+            else if (_rutas.Count == 0)
+            {
+                <MudText>No hay rutas. Cree la primera y asígnele predios desde la ficha de cada predio.</MudText>
+            }
+            else
+            {
+                <MudTable Items="_rutas" Dense="true" Hover="true" OnRowClick="SeleccionarRuta" T="RutaDto" RowClass="cursor-pointer"
+                          RowClassFunc="@((r, _) => r.Id == _seleccionada?.Id ? "mud-selected-item" : string.Empty)">
+                    <HeaderContent>
+                        <MudTh>Nombre</MudTh>
+                        <MudTh>Lector</MudTh>
+                        <MudTh>Predios</MudTh>
+                        <MudTh>Estado</MudTh>
+                        <MudTh></MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd>@context.Nombre</MudTd>
+                        <MudTd>@(context.LectorUsuarioId ?? "—")</MudTd>
+                        <MudTd>@context.CantidadPredios</MudTd>
+                        <MudTd><MudChip T="string" Size="Size.Small" Color="@(context.Activa ? Color.Success : Color.Default)">@(context.Activa ? "Activa" : "Inactiva")</MudChip></MudTd>
+                        <MudTd>
+                            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" title="Editar" OnClick="() => Editar(context)" />
+                            <MudIconButton Icon="@(context.Activa ? Icons.Material.Filled.Block : Icons.Material.Filled.CheckCircle)" Size="Size.Small"
+                                           title="@(context.Activa ? "Inactivar" : "Activar")" OnClick="() => CambiarEstado(context)" />
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+            }
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="12" md="7">
+        <MudPaper Class="pa-4">
+            @if (_seleccionada is null)
+            {
+                <MudText Typo="Typo.h6">Orden de recorrido</MudText>
+                <MudText Typo="Typo.body2">Elija una ruta para ver y ordenar sus predios.</MudText>
+            }
+            else
+            {
+                <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-2">
+                    <MudText Typo="Typo.h6">Recorrido de @_seleccionada.Nombre</MudText>
+                    <MudSpacer />
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="GuardarOrden" Disabled="!_ordenCambiado || _guardando">Guardar orden</MudButton>
+                </MudStack>
+                @if (_predios is null)
+                {
+                    <MudProgressLinear Indeterminate="true" />
+                }
+                else if (_predios.Count == 0)
+                {
+                    <MudText Typo="Typo.body2">La ruta no tiene predios. Se asignan desde la ficha de cada predio.</MudText>
+                }
+                else
+                {
+                    <MudTable Items="_predios" Dense="true" T="PredioEnRutaDto">
+                        <HeaderContent>
+                            <MudTh>#</MudTh>
+                            <MudTh>Código</MudTh>
+                            <MudTh>Dirección</MudTh>
+                            <MudTh>Suscriptor</MudTh>
+                            <MudTh>Medidor</MudTh>
+                            <MudTh></MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd>@(_predios.IndexOf(context) + 1)</MudTd>
+                            <MudTd>@context.Codigo</MudTd>
+                            <MudTd>@context.Direccion</MudTd>
+                            <MudTd>@context.SuscriptorNombre</MudTd>
+                            <MudTd>@(context.MedidorSerial ?? "—")</MudTd>
+                            <MudTd>
+                                <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Small" Disabled="@(_predios.IndexOf(context) == 0)" OnClick="() => Mover(context, -1)" />
+                                <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small" Disabled="@(_predios.IndexOf(context) == _predios.Count - 1)" OnClick="() => Mover(context, 1)" />
+                            </MudTd>
+                        </RowTemplate>
+                    </MudTable>
+                }
+                @if (_errorOrden is not null)
+                {
+                    <MudAlert Severity="Severity.Error" Class="mt-2">@_errorOrden</MudAlert>
+                }
+            }
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private IReadOnlyList<RutaDto>? _rutas;
+    private bool _soloActivas;
+    private RutaDto? _seleccionada;
+    private List<PredioEnRutaDto>? _predios;
+    private bool _ordenCambiado;
+    private string? _errorOrden;
+    private Formulario? _form;
+    private string? _error;
+    private bool _guardando;
+
+    private sealed class Formulario
+    {
+        public int Id;
+        public string Nombre = string.Empty;
+        public string? Lector;
+    }
+
+    protected override Task OnInitializedAsync() => CargarRutas();
+
+    private async Task CargarRutas()
+    {
+        _rutas = await Mediador.ConsultarAsync(new ListarRutas(_soloActivas));
+        if (_seleccionada is not null) _seleccionada = _rutas.FirstOrDefault(r => r.Id == _seleccionada.Id);
+    }
+
+    private async Task SeleccionarRuta(TableRowClickEventArgs<RutaDto> e)
+    {
+        if (e.Item is null) return;
+        _seleccionada = e.Item;
+        _predios = null;
+        _ordenCambiado = false;
+        _errorOrden = null;
+        _predios = (await Mediador.ConsultarAsync(new PrediosDeRuta(e.Item.Id))).ToList();
+    }
+
+    private void Mover(PredioEnRutaDto p, int delta)
+    {
+        if (_predios is null) return;
+        var i = _predios.IndexOf(p);
+        var j = i + delta;
+        if (j < 0 || j >= _predios.Count) return;
+        (_predios[i], _predios[j]) = (_predios[j], _predios[i]);
+        _ordenCambiado = true;
+    }
+
+    private async Task GuardarOrden()
+    {
+        if (_seleccionada is null || _predios is null) return;
+        _guardando = true;
+        try
+        {
+            var resultado = await Mediador.EnviarAsync(new ReordenarPrediosDeRuta(_seleccionada.Id, _predios.Select(p => p.PredioId).ToList()));
+            if (!resultado.Exito)
+            {
+                _errorOrden = resultado.Mensaje;
+                return;
+            }
+            _ordenCambiado = false;
+            _errorOrden = null;
+            Snackbar.Add("Orden guardado.", Severity.Success);
+            _predios = (await Mediador.ConsultarAsync(new PrediosDeRuta(_seleccionada.Id))).ToList();
+        }
+        finally { _guardando = false; }
+    }
+
+    private void Nueva()
+    {
+        _form = new Formulario();
+        _error = null;
+    }
+
+    private void Editar(RutaDto r)
+    {
+        _form = new Formulario { Id = r.Id, Nombre = r.Nombre, Lector = r.LectorUsuarioId };
+        _error = null;
+    }
+
+    private async Task Guardar()
+    {
+        if (_form is null) return;
+        _guardando = true;
+        _error = null;
+        try
+        {
+            var resultado = _form.Id == 0
+                ? await Mediador.EnviarAsync(new CrearRuta(_form.Nombre, _form.Lector))
+                : await Mediador.EnviarAsync(new EditarRuta(_form.Id, _form.Nombre, _form.Lector));
+            if (!resultado.Exito)
+            {
+                _error = resultado.Mensaje;
+                return;
+            }
+            Snackbar.Add(_form.Id == 0 ? "Ruta creada." : "Ruta actualizada.", Severity.Success);
+            _form = null;
+            await CargarRutas();
+        }
+        finally { _guardando = false; }
+    }
+
+    private async Task CambiarEstado(RutaDto r)
+    {
+        var resultado = await Mediador.EnviarAsync(new CambiarEstadoRuta(r.Id, !r.Activa));
+        Snackbar.Add(resultado.Exito ? (r.Activa ? "Ruta inactivada." : "Ruta activada.") : resultado.Mensaje!,
+            resultado.Exito ? Severity.Success : Severity.Error);
+        if (resultado.Exito) await CargarRutas();
+    }
+}

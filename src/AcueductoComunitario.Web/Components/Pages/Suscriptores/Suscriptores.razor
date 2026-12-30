@@ -1,0 +1,167 @@
+@page "/suscriptores"
+@using AcueductoComunitario.Aplicacion.Suscriptores
+@using AcueductoComunitario.Dominio.Suscriptores
+@inject IMediador Mediador
+@inject ISnackbar Snackbar
+
+<PageTitle>Suscriptores · Acueducto Comunitario</PageTitle>
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-4">
+    <MudText Typo="Typo.h4">Suscriptores</MudText>
+    <MudSpacer />
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PersonAdd" OnClick="Nuevo">Nuevo suscriptor</MudButton>
+</MudStack>
+
+@if (_form is not null)
+{
+    <MudPaper Class="pa-4 mb-4">
+        <MudText Typo="Typo.h6" GutterBottom="true">@(_form.Id == 0 ? "Nuevo suscriptor" : $"Editar suscriptor · {_form.Nombre}")</MudText>
+        <MudGrid>
+            <MudItem xs="12" md="3">
+                <MudSelect T="TipoDocumento" @bind-Value="_form.TipoDocumento" Label="Tipo de documento">
+                    <MudSelectItem Value="TipoDocumento.CedulaCiudadania">Cédula de ciudadanía</MudSelectItem>
+                    <MudSelectItem Value="TipoDocumento.CedulaExtranjeria">Cédula de extranjería</MudSelectItem>
+                    <MudSelectItem Value="TipoDocumento.Nit">NIT</MudSelectItem>
+                    <MudSelectItem Value="TipoDocumento.Pasaporte">Pasaporte</MudSelectItem>
+                    <MudSelectItem Value="TipoDocumento.TarjetaIdentidad">Tarjeta de identidad</MudSelectItem>
+                    <MudSelectItem Value="TipoDocumento.Otro">Otro</MudSelectItem>
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" md="3"><MudTextField @bind-Value="_form.NumeroDocumento" Label="Número de documento" Required="true" MaxLength="30" /></MudItem>
+            <MudItem xs="12" md="6"><MudTextField @bind-Value="_form.Nombre" Label="Nombre completo" Required="true" MaxLength="150" /></MudItem>
+            <MudItem xs="12" md="3"><MudTextField @bind-Value="_form.Telefono" Label="Teléfono" MaxLength="30" /></MudItem>
+            <MudItem xs="12" md="4"><MudTextField @bind-Value="_form.Correo" Label="Correo" InputType="InputType.Email" MaxLength="150" /></MudItem>
+            <MudItem xs="12" md="5"><MudTextField @bind-Value="_form.Direccion" Label="Dirección de correspondencia" MaxLength="200" /></MudItem>
+        </MudGrid>
+        <MudStack Row="true" Class="mt-3">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Guardar" Disabled="_guardando">Guardar</MudButton>
+            <MudButton Variant="Variant.Text" OnClick="() => _form = null">Cancelar</MudButton>
+        </MudStack>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-3">@_error</MudAlert>
+        }
+    </MudPaper>
+}
+
+<MudPaper Class="pa-4">
+    <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-2">
+        <MudTextField @bind-Value="_texto" Label="Buscar por nombre o documento" Immediate="true" DebounceInterval="400"
+                      OnDebounceIntervalElapsed="Recargar" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Clearable="true" />
+        <MudSwitch T="bool" @bind-Value="_soloActivos" Label="Solo activos" Color="Color.Primary" @bind-Value:after="Recargar" />
+    </MudStack>
+
+    <MudTable @ref="_tabla" T="SuscriptorDto" ServerData="CargarPaginaAsync" Dense="true" Hover="true" Striped="true">
+        <HeaderContent>
+            <MudTh>Documento</MudTh>
+            <MudTh>Nombre</MudTh>
+            <MudTh>Teléfono</MudTh>
+            <MudTh>Correo</MudTh>
+            <MudTh>Predios</MudTh>
+            <MudTh>Estado</MudTh>
+            <MudTh></MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Documento">@context.NumeroDocumento</MudTd>
+            <MudTd DataLabel="Nombre">@context.Nombre</MudTd>
+            <MudTd DataLabel="Teléfono">@context.Telefono</MudTd>
+            <MudTd DataLabel="Correo">@context.Correo</MudTd>
+            <MudTd DataLabel="Predios">@context.CantidadPredios</MudTd>
+            <MudTd DataLabel="Estado">
+                <MudChip T="string" Size="Size.Small" Color="@(context.Activo ? Color.Success : Color.Default)">@(context.Activo ? "Activo" : "Inactivo")</MudChip>
+            </MudTd>
+            <MudTd>
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" title="Editar" OnClick="() => Editar(context)" />
+                @if (context.Activo)
+                {
+                    <MudIconButton Icon="@Icons.Material.Filled.PersonOff" Size="Size.Small" title="Inactivar" OnClick="() => CambiarEstado(context, false)" />
+                }
+                else
+                {
+                    <MudIconButton Icon="@Icons.Material.Filled.PersonAdd" Size="Size.Small" title="Reactivar" OnClick="() => CambiarEstado(context, true)" />
+                }
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent><MudText>No hay suscriptores que coincidan.</MudText></NoRecordsContent>
+        <PagerContent><MudTablePager RowsPerPageString="Por página" InfoFormat="{first_item}-{last_item} de {all_items}" /></PagerContent>
+    </MudTable>
+</MudPaper>
+
+@code {
+    private MudTable<SuscriptorDto>? _tabla;
+    private string? _texto;
+    private bool _soloActivos = true;
+    private Formulario? _form;
+    private string? _error;
+    private bool _guardando;
+
+    private sealed class Formulario
+    {
+        public int Id;
+        public TipoDocumento TipoDocumento = TipoDocumento.CedulaCiudadania;
+        public string NumeroDocumento = string.Empty;
+        public string Nombre = string.Empty;
+        public string? Telefono;
+        public string? Correo;
+        public string? Direccion;
+    }
+
+    private async Task<TableData<SuscriptorDto>> CargarPaginaAsync(TableState estado, CancellationToken ct)
+    {
+        var pagina = await Mediador.ConsultarAsync(new BuscarSuscriptores(_texto, _soloActivos, estado.Page + 1, estado.PageSize), ct);
+        return new TableData<SuscriptorDto> { Items = pagina.Elementos, TotalItems = pagina.Total };
+    }
+
+    private Task Recargar() => _tabla?.ReloadServerData() ?? Task.CompletedTask;
+
+    private void Nuevo()
+    {
+        _form = new Formulario();
+        _error = null;
+    }
+
+    private void Editar(SuscriptorDto s)
+    {
+        _form = new Formulario
+        {
+            Id = s.Id,
+            TipoDocumento = Enum.TryParse<TipoDocumento>(s.TipoDocumento, out var t) ? t : TipoDocumento.Otro,
+            NumeroDocumento = s.NumeroDocumento,
+            Nombre = s.Nombre,
+            Telefono = s.Telefono,
+            Correo = s.Correo,
+            Direccion = s.Direccion
+        };
+        _error = null;
+    }
+
+    private async Task Guardar()
+    {
+        if (_form is null) return;
+        _guardando = true;
+        _error = null;
+        try
+        {
+            var resultado = _form.Id == 0
+                ? await Mediador.EnviarAsync(new CrearSuscriptor(_form.TipoDocumento, _form.NumeroDocumento, _form.Nombre, _form.Telefono, _form.Correo, _form.Direccion))
+                : await Mediador.EnviarAsync(new EditarSuscriptor(_form.Id, _form.TipoDocumento, _form.NumeroDocumento, _form.Nombre, _form.Telefono, _form.Correo, _form.Direccion));
+            if (!resultado.Exito)
+            {
+                _error = resultado.Mensaje;
+                return;
+            }
+            Snackbar.Add(_form.Id == 0 ? "Suscriptor creado." : "Suscriptor actualizado.", Severity.Success);
+            _form = null;
+            await Recargar();
+        }
+        finally { _guardando = false; }
+    }
+
+    private async Task CambiarEstado(SuscriptorDto s, bool activo)
+    {
+        var resultado = await Mediador.EnviarAsync(new CambiarEstadoSuscriptor(s.Id, activo));
+        Snackbar.Add(resultado.Exito ? (activo ? "Suscriptor reactivado." : "Suscriptor inactivado.") : resultado.Mensaje!,
+            resultado.Exito ? Severity.Success : Severity.Error);
+        if (resultado.Exito) await Recargar();
+    }
+}
