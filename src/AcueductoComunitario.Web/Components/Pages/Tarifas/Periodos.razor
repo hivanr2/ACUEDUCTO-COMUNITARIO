@@ -1,0 +1,171 @@
+@page "/periodos"
+@using AcueductoComunitario.Aplicacion.Tarifas
+@using AcueductoComunitario.Dominio.Ciclo
+@inject IMediador Mediador
+@inject ISnackbar Snackbar
+
+<PageTitle>Planillas · Acueducto Comunitario</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Planillas (periodos)</MudText>
+<MudText Typo="Typo.body2" Class="mb-4">
+    La planilla es el periodo que se lee, se factura y se cobra. Sus fechas de pago oportuno y suspensión son las que
+    ve el suscriptor en la factura. Un periodo pasa por Abierto, En lecturas, Facturado y Cerrado.
+</MudText>
+
+<MudGrid>
+    <MudItem xs="12" md="4">
+        <MudPaper Class="pa-4">
+            <MudText Typo="Typo.h6" GutterBottom="true">@(_editandoId is null ? "Nuevo periodo" : "Editar fechas")</MudText>
+            @if (_editandoId is null && _sugerido is not null)
+            {
+                <MudText Typo="Typo.caption" Class="mb-2">Periodo @_sugerido.Numero · @_sugerido.Periodicidad. Fechas propuestas a partir del anterior; puede cambiarlas.</MudText>
+            }
+            @if (_editandoId is null)
+            {
+                <MudTextField @bind-Value="_nombre" Label="Nombre" Placeholder="@(_sugerido?.Nombre)" />
+            }
+            <MudDatePicker @bind-Date="_inicio" Label="Inicio" />
+            <MudDatePicker @bind-Date="_fin" Label="Fin" />
+            <MudDatePicker @bind-Date="_pagoOportuno" Label="Pago oportuno" />
+            <MudDatePicker @bind-Date="_suspension" Label="Suspensión" />
+            <MudDatePicker @bind-Date="_mantenimiento" Label="Mantenimiento (opcional)" Clearable="true" />
+            @if (_editandoId is null)
+            {
+                <MudCheckBox T="bool" @bind-Value="_aceptarHueco" Label="Acepto que queden días sin periodo antes de éste" />
+            }
+            <div class="mt-3">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="GuardarAsync">@(_editandoId is null ? "Crear periodo" : "Guardar fechas")</MudButton>
+                @if (_editandoId is not null)
+                {
+                    <MudButton Variant="Variant.Text" OnClick="PrepararNuevoAsync" Class="ml-2">Cancelar</MudButton>
+                }
+            </div>
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="12" md="8">
+        <MudPaper Class="pa-4">
+            <MudText Typo="Typo.h6" GutterBottom="true">Periodos</MudText>
+            @if (_periodos is null)
+            {
+                <MudProgressLinear Indeterminate="true" />
+            }
+            else if (_periodos.Count == 0)
+            {
+                <MudAlert Severity="Severity.Info">Todavía no hay periodos. Cree el primero para empezar a registrar lecturas.</MudAlert>
+            }
+            else
+            {
+                <MudTable Items="_periodos" Dense="true" Hover="true">
+                    <HeaderContent>
+                        <MudTh>N°</MudTh><MudTh>Nombre</MudTh><MudTh>Inicio</MudTh><MudTh>Fin</MudTh><MudTh>Pago oportuno</MudTh><MudTh>Suspensión</MudTh><MudTh>Estado</MudTh><MudTh></MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd>@context.Numero</MudTd>
+                        <MudTd>@context.Nombre</MudTd>
+                        <MudTd>@context.Inicio.ToString("dd/MM/yyyy")</MudTd>
+                        <MudTd>@context.Fin.ToString("dd/MM/yyyy")</MudTd>
+                        <MudTd>@context.PagoOportuno.ToString("dd/MM/yyyy")</MudTd>
+                        <MudTd>@context.Suspension.ToString("dd/MM/yyyy")</MudTd>
+                        <MudTd><MudChip T="string" Size="Size.Small" Color="@ColorEstado(context.Estado)">@TextoEstado(context.Estado)</MudChip></MudTd>
+                        <MudTd>
+                            @if (context.Estado is nameof(EstadoPeriodo.Abierto) or nameof(EstadoPeriodo.EnLecturas))
+                            {
+                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" title="Editar fechas" OnClick="@(() => Editar(context))" />
+                            }
+                            @if (context.Estado == nameof(EstadoPeriodo.Abierto))
+                            {
+                                <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => IniciarLecturasAsync(context))">Iniciar lecturas</MudButton>
+                            }
+                            @if (context.Estado == nameof(EstadoPeriodo.Facturado))
+                            {
+                                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Secondary" OnClick="@(() => CerrarAsync(context))">Cerrar</MudButton>
+                            }
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+            }
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private IReadOnlyList<PeriodoDto>? _periodos;
+    private PeriodoSugeridoDto? _sugerido;
+    private int? _editandoId;
+    private string? _nombre;
+    private DateTime? _inicio, _fin, _pagoOportuno, _suspension, _mantenimiento;
+    private bool _aceptarHueco;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarAsync();
+        await PrepararNuevoAsync();
+    }
+
+    private async Task CargarAsync() => _periodos = await Mediador.ConsultarAsync(new ListarPeriodos());
+
+    private async Task PrepararNuevoAsync()
+    {
+        _editandoId = null;
+        _aceptarHueco = false;
+        _sugerido = await Mediador.ConsultarAsync(new SugerirPeriodo());
+        _nombre = null;
+        _inicio = _sugerido.Inicio.ToDateTime(TimeOnly.MinValue);
+        _fin = _sugerido.Fin.ToDateTime(TimeOnly.MinValue);
+        _pagoOportuno = _sugerido.PagoOportuno.ToDateTime(TimeOnly.MinValue);
+        _suspension = _sugerido.Suspension.ToDateTime(TimeOnly.MinValue);
+        _mantenimiento = null;
+    }
+
+    private void Editar(PeriodoDto p)
+    {
+        _editandoId = p.Id;
+        _inicio = p.Inicio.ToDateTime(TimeOnly.MinValue);
+        _fin = p.Fin.ToDateTime(TimeOnly.MinValue);
+        _pagoOportuno = p.PagoOportuno.ToDateTime(TimeOnly.MinValue);
+        _suspension = p.Suspension.ToDateTime(TimeOnly.MinValue);
+        _mantenimiento = p.Mantenimiento?.ToDateTime(TimeOnly.MinValue);
+    }
+
+    private async Task GuardarAsync()
+    {
+        DateOnly? mantenimiento = _mantenimiento is DateTime m ? DateOnly.FromDateTime(m) : null;
+        var r = _editandoId is int id
+            ? await Mediador.EnviarAsync(new EditarFechasPeriodo(id, Fecha(_inicio), Fecha(_fin), Fecha(_pagoOportuno), Fecha(_suspension), mantenimiento))
+            : await Mediador.EnviarAsync(new CrearPeriodo(Fecha(_inicio), Fecha(_fin), Fecha(_pagoOportuno), Fecha(_suspension), mantenimiento, _nombre, _aceptarHueco));
+        Snackbar.Add(r.Exito ? "Periodo guardado." : (r.Mensaje ?? "No se pudo guardar."), r.Exito ? Severity.Success : Severity.Error);
+        if (r.Exito) { await CargarAsync(); await PrepararNuevoAsync(); }
+    }
+
+    private async Task IniciarLecturasAsync(PeriodoDto p)
+    {
+        var r = await Mediador.EnviarAsync(new IniciarLecturasPeriodo(p.Id));
+        Snackbar.Add(r.Exito ? $"El periodo {p.Nombre} está en lecturas." : (r.Mensaje ?? "No se pudo."), r.Exito ? Severity.Success : Severity.Error);
+        if (r.Exito) await CargarAsync();
+    }
+
+    private async Task CerrarAsync(PeriodoDto p)
+    {
+        var r = await Mediador.EnviarAsync(new CerrarPeriodo(p.Id));
+        Snackbar.Add(r.Exito ? $"El periodo {p.Nombre} quedó cerrado." : (r.Mensaje ?? "No se pudo."), r.Exito ? Severity.Success : Severity.Error);
+        if (r.Exito) await CargarAsync();
+    }
+
+    private static DateOnly Fecha(DateTime? f) => DateOnly.FromDateTime(f ?? DateTime.Today);
+
+    private static Color ColorEstado(string estado) => estado switch
+    {
+        nameof(EstadoPeriodo.Abierto) => Color.Default,
+        nameof(EstadoPeriodo.EnLecturas) => Color.Info,
+        nameof(EstadoPeriodo.Facturado) => Color.Warning,
+        _ => Color.Success
+    };
+
+    private static string TextoEstado(string estado) => estado switch
+    {
+        nameof(EstadoPeriodo.Abierto) => "Abierto",
+        nameof(EstadoPeriodo.EnLecturas) => "En lecturas",
+        nameof(EstadoPeriodo.Facturado) => "Facturado",
+        _ => "Cerrado"
+    };
+}

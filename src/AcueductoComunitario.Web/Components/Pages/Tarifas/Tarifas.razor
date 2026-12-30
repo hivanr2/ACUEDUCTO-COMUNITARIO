@@ -1,0 +1,334 @@
+@page "/tarifas"
+@using AcueductoComunitario.Aplicacion.Tarifas
+@using AcueductoComunitario.Dominio.Suscriptores
+@using AcueductoComunitario.Dominio.Tarifas
+@inject IMediador Mediador
+@inject ISnackbar Snackbar
+
+<PageTitle>Tarifas · Acueducto Comunitario</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Tarifas por rangos de consumo</MudText>
+<MudText Typo="Typo.body2" Class="mb-4">
+    Cada tarifa es una versión con fecha de inicio y fin. Los valores se declaran por mes; al facturar un bimestre se
+    doblan el cargo fijo y los límites de los rangos. Una tarifa nueva nunca cambia una factura ya emitida.
+</MudText>
+
+<MudGrid>
+    <MudItem xs="12" md="4">
+        <MudPaper Class="pa-4">
+            <div class="d-flex align-center mb-2">
+                <MudText Typo="Typo.h6">Versiones</MudText>
+                <MudSpacer />
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="@(() => _creando = !_creando)">Nueva</MudButton>
+            </div>
+
+            @if (_creando)
+            {
+                <MudTextField @bind-Value="_nuevoNombre" Label="Nombre (p. ej. Tarifa 2027)" Required="true" />
+                <MudDatePicker @bind-Date="_nuevoDesde" Label="Vigente desde" />
+                <MudNumericField @bind-Value="_nuevaTasaPct" Label="Interés de mora mensual (%)" Min="0" Max="10" Step="0.5m" />
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-2" OnClick="CrearAsync">Crear en borrador</MudButton>
+            }
+
+            @if (_lista is null)
+            {
+                <MudProgressLinear Indeterminate="true" />
+            }
+            else if (_lista.Count == 0)
+            {
+                <MudAlert Severity="Severity.Info" Class="mt-2">No hay tarifas. Cree la primera y póngala vigente para poder facturar.</MudAlert>
+            }
+            else
+            {
+                <MudTable Items="_lista" Dense="true" Hover="true" Class="mt-2" OnRowClick="@((TableRowClickEventArgs<TarifaResumenDto> e) => AbrirAsync(e.Item.Id))" T="TarifaResumenDto">
+                    <HeaderContent>
+                        <MudTh>Nombre</MudTh>
+                        <MudTh>Vigencia</MudTh>
+                        <MudTh>Estado</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd>@context.Nombre</MudTd>
+                        <MudTd>@context.VigenteDesde.ToString("dd/MM/yyyy") @(context.VigenteHasta is DateOnly h ? "a " + h.ToString("dd/MM/yyyy") : "en adelante")</MudTd>
+                        <MudTd><MudChip T="string" Size="Size.Small" Color="@ColorEstado(context.Estado)">@TextoEstado(context.Estado)</MudChip></MudTd>
+                    </RowTemplate>
+                </MudTable>
+            }
+        </MudPaper>
+    </MudItem>
+
+    <MudItem xs="12" md="8">
+        @if (_tarifa is null)
+        {
+            <MudPaper Class="pa-4"><MudText Typo="Typo.body2">Seleccione una versión para verla o editarla.</MudText></MudPaper>
+        }
+        else
+        {
+            <MudPaper Class="pa-4 mb-4">
+                <div class="d-flex align-center mb-2">
+                    <MudText Typo="Typo.h6">@_tarifa.Nombre</MudText>
+                    <MudChip T="string" Size="Size.Small" Class="ml-2" Color="@ColorEstado(_tarifa.Estado)">@TextoEstado(_tarifa.Estado)</MudChip>
+                    <MudSpacer />
+                    @if (_editable)
+                    {
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="GuardarAsync" Class="mr-2">Guardar</MudButton>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Success" Size="Size.Small" OnClick="PonerVigenteAsync">Poner vigente</MudButton>
+                    }
+                    else
+                    {
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" OnClick="@(() => _copiando = !_copiando)">Copiar como nueva versión</MudButton>
+                    }
+                </div>
+
+                @if (!_editable)
+                {
+                    <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">
+                        Esta versión ya rigió o rige: no se edita. Para cambiar valores, cópiela y ponga vigente la copia.
+                    </MudAlert>
+                }
+                @if (_copiando)
+                {
+                    <MudPaper Outlined="true" Class="pa-3 mb-3">
+                        <MudTextField @bind-Value="_copiaNombre" Label="Nombre de la nueva versión" />
+                        <MudDatePicker @bind-Date="_copiaDesde" Label="Vigente desde" />
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-2" OnClick="CopiarAsync">Crear copia en borrador</MudButton>
+                    </MudPaper>
+                }
+
+                <MudGrid>
+                    <MudItem xs="12" sm="5"><MudTextField @bind-Value="_nombre" Label="Nombre" Disabled="@(!_editable)" /></MudItem>
+                    <MudItem xs="12" sm="4"><MudDatePicker @bind-Date="_desde" Label="Vigente desde" Disabled="@(!_editable)" /></MudItem>
+                    <MudItem xs="12" sm="3"><MudNumericField @bind-Value="_tasaPct" Label="Mora mensual (%)" Min="0" Max="10" Step="0.5m" Disabled="@(!_editable)" /></MudItem>
+                </MudGrid>
+
+                <MudText Typo="Typo.subtitle1" Class="mt-4">Cargo fijo mensual</MudText>
+                <MudText Typo="Typo.caption">Por estrato y categoría. Para comercial, oficial e industrial sin estrato use 0.</MudText>
+                <MudTable Items="_cargos" Dense="true" Elevation="0">
+                    <HeaderContent>
+                        <MudTh>Categoría</MudTh><MudTh>Estrato</MudTh><MudTh>Valor</MudTh><MudTh></MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd><MudSelect T="CategoriaUso" @bind-Value="context.Categoria" Dense="true" Disabled="@(!_editable)">
+                            @foreach (var c in Enum.GetValues<CategoriaUso>()) { <MudSelectItem Value="c">@c</MudSelectItem> }
+                        </MudSelect></MudTd>
+                        <MudTd><MudNumericField @bind-Value="context.Estrato" Min="0" Max="6" Disabled="@(!_editable)" /></MudTd>
+                        <MudTd><MudNumericField @bind-Value="context.Valor" Min="0" Format="N0" Disabled="@(!_editable)" /></MudTd>
+                        <MudTd>@if (_editable) { <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => _cargos.Remove(context))" /> }</MudTd>
+                    </RowTemplate>
+                </MudTable>
+                @if (_editable)
+                {
+                    <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => _cargos.Add(new FilaCargo()))">Agregar cargo fijo</MudButton>
+                }
+
+                <MudText Typo="Typo.subtitle1" Class="mt-4">Rangos de consumo (m³ por mes)</MudText>
+                <MudText Typo="Typo.caption">Deben cubrir desde 0 sin huecos; el último queda abierto (sin "hasta").</MudText>
+                <MudTable Items="_rangos" Dense="true" Elevation="0">
+                    <HeaderContent>
+                        <MudTh>Tipo</MudTh><MudTh>Desde (m³)</MudTh><MudTh>Hasta (m³)</MudTh><MudTh>Valor por m³</MudTh><MudTh></MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd><MudSelect T="TipoRango" @bind-Value="context.Tipo" Dense="true" Disabled="@(!_editable)">
+                            @foreach (var t in Enum.GetValues<TipoRango>()) { <MudSelectItem Value="t">@t</MudSelectItem> }
+                        </MudSelect></MudTd>
+                        <MudTd><MudNumericField @bind-Value="context.Desde" Min="0" Disabled="@(!_editable)" /></MudTd>
+                        <MudTd><MudNumericField @bind-Value="context.Hasta" Min="0" Disabled="@(!_editable)" Placeholder="abierto" /></MudTd>
+                        <MudTd><MudNumericField @bind-Value="context.ValorM3" Min="0" Format="N2" Disabled="@(!_editable)" /></MudTd>
+                        <MudTd>@if (_editable) { <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => _rangos.Remove(context))" /> }</MudTd>
+                    </RowTemplate>
+                </MudTable>
+                @if (_editable)
+                {
+                    <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="AgregarRango">Agregar rango</MudButton>
+                }
+
+                <MudText Typo="Typo.subtitle1" Class="mt-4">Subsidios y contribuciones</MudText>
+                <MudText Typo="Typo.caption">El subsidio aplica al cargo fijo y al consumo básico; la contribución a todo el servicio.</MudText>
+                <MudTable Items="_subsidios" Dense="true" Elevation="0">
+                    <HeaderContent>
+                        <MudTh>Categoría</MudTh><MudTh>Estrato</MudTh><MudTh>Tipo</MudTh><MudTh>Porcentaje</MudTh><MudTh></MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd><MudSelect T="CategoriaUso" @bind-Value="context.Categoria" Dense="true" Disabled="@(!_editable)">
+                            @foreach (var c in Enum.GetValues<CategoriaUso>()) { <MudSelectItem Value="c">@c</MudSelectItem> }
+                        </MudSelect></MudTd>
+                        <MudTd><MudNumericField @bind-Value="context.Estrato" Min="0" Max="6" Disabled="@(!_editable)" /></MudTd>
+                        <MudTd><MudSelect T="TipoAjusteTarifa" @bind-Value="context.Tipo" Dense="true" Disabled="@(!_editable)">
+                            <MudSelectItem Value="TipoAjusteTarifa.Subsidio">Subsidio</MudSelectItem>
+                            <MudSelectItem Value="TipoAjusteTarifa.Contribucion">Contribución</MudSelectItem>
+                        </MudSelect></MudTd>
+                        <MudTd><MudNumericField @bind-Value="context.PorcentajePct" Min="0" Max="100" Disabled="@(!_editable)" Adornment="Adornment.End" AdornmentText="%" /></MudTd>
+                        <MudTd>@if (_editable) { <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => _subsidios.Remove(context))" /> }</MudTd>
+                    </RowTemplate>
+                </MudTable>
+                @if (_editable)
+                {
+                    <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => _subsidios.Add(new FilaSubsidio()))">Agregar subsidio o contribución</MudButton>
+                }
+            </MudPaper>
+
+            <MudPaper Class="pa-4">
+                <MudText Typo="Typo.h6" GutterBottom="true">¿Cuánto pagaría?</MudText>
+                <MudText Typo="Typo.caption">Simula la liquidación con la tarifa tal como está guardada.</MudText>
+                <MudGrid Class="mb-2">
+                    <MudItem xs="6" sm="3"><MudSelect T="CategoriaUso" @bind-Value="_simCategoria" Label="Categoría" Dense="true">
+                        @foreach (var c in Enum.GetValues<CategoriaUso>()) { <MudSelectItem Value="c">@c</MudSelectItem> }
+                    </MudSelect></MudItem>
+                    <MudItem xs="6" sm="2"><MudNumericField @bind-Value="_simEstrato" Label="Estrato" Min="0" Max="6" /></MudItem>
+                    <MudItem xs="6" sm="3"><MudNumericField @bind-Value="_simM3" Label="Consumo (m³)" Min="0" /></MudItem>
+                    <MudItem xs="6" sm="2"><MudNumericField @bind-Value="_simMeses" Label="Meses" Min="1" Max="12" /></MudItem>
+                    <MudItem xs="12" sm="2" Class="d-flex align-center"><MudButton Variant="Variant.Outlined" OnClick="SimularAsync">Simular</MudButton></MudItem>
+                </MudGrid>
+                @if (_simulacion is not null)
+                {
+                    @if (_simulacion.Error is not null)
+                    {
+                        <MudAlert Severity="Severity.Warning">@_simulacion.Error</MudAlert>
+                    }
+                    else
+                    {
+                        <MudTable Items="_simulacion.Lineas" Dense="true" Elevation="0">
+                            <HeaderContent><MudTh>Concepto</MudTh><MudTh>Cantidad</MudTh><MudTh>Valor unitario</MudTh><MudTh>Valor</MudTh></HeaderContent>
+                            <RowTemplate>
+                                <MudTd>@context.ConceptoNombre</MudTd>
+                                <MudTd>@context.Cantidad.ToString("N3")</MudTd>
+                                <MudTd>@context.ValorUnitario.ToString("N2")</MudTd>
+                                <MudTd>@context.Valor.ToString("N2")</MudTd>
+                            </RowTemplate>
+                        </MudTable>
+                        <MudText Typo="Typo.subtitle1" Class="mt-2">Valor del servicio: <b>$ @_simulacion.ValorServicio.ToString("N2")</b></MudText>
+                    }
+                }
+            </MudPaper>
+        }
+    </MudItem>
+</MudGrid>
+
+@code {
+    private sealed class FilaCargo { public CategoriaUso Categoria { get; set; } = CategoriaUso.Residencial; public int Estrato { get; set; } = 1; public decimal Valor { get; set; } }
+    private sealed class FilaRango { public TipoRango Tipo { get; set; } = TipoRango.Basico; public decimal Desde { get; set; } public decimal? Hasta { get; set; } public decimal ValorM3 { get; set; } }
+    private sealed class FilaSubsidio { public CategoriaUso Categoria { get; set; } = CategoriaUso.Residencial; public int Estrato { get; set; } = 1; public TipoAjusteTarifa Tipo { get; set; } = TipoAjusteTarifa.Subsidio; public decimal PorcentajePct { get; set; } }
+
+    private IReadOnlyList<TarifaResumenDto>? _lista;
+    private TarifaDto? _tarifa;
+    private bool _editable;
+
+    private bool _creando;
+    private string _nuevoNombre = string.Empty;
+    private DateTime? _nuevoDesde = DateTime.Today;
+    private decimal _nuevaTasaPct;
+
+    private bool _copiando;
+    private string _copiaNombre = string.Empty;
+    private DateTime? _copiaDesde = DateTime.Today;
+
+    private string _nombre = string.Empty;
+    private DateTime? _desde;
+    private decimal _tasaPct;
+    private readonly List<FilaCargo> _cargos = [];
+    private readonly List<FilaRango> _rangos = [];
+    private readonly List<FilaSubsidio> _subsidios = [];
+
+    private CategoriaUso _simCategoria = CategoriaUso.Residencial;
+    private int _simEstrato = 1;
+    private decimal _simM3 = 20;
+    private int _simMeses = 2;
+    private SimulacionLiquidacionDto? _simulacion;
+
+    protected override Task OnInitializedAsync() => CargarListaAsync();
+
+    private async Task CargarListaAsync() => _lista = await Mediador.ConsultarAsync(new ListarTarifas());
+
+    private async Task CrearAsync()
+    {
+        var r = await Mediador.EnviarAsync(new CrearTarifa(_nuevoNombre, Fecha(_nuevoDesde), _nuevaTasaPct / 100m));
+        Avisar(r, "Tarifa creada en borrador.");
+        if (r.Exito && r.Id is int id)
+        {
+            _creando = false;
+            _nuevoNombre = string.Empty;
+            await CargarListaAsync();
+            await AbrirAsync(id);
+        }
+    }
+
+    private async Task AbrirAsync(int id)
+    {
+        _tarifa = await Mediador.ConsultarAsync(new ObtenerTarifa(id));
+        _simulacion = null;
+        _copiando = false;
+        if (_tarifa is null) return;
+        _editable = _tarifa.Estado == nameof(EstadoTarifa.Borrador);
+        _nombre = _tarifa.Nombre;
+        _desde = _tarifa.VigenteDesde.ToDateTime(TimeOnly.MinValue);
+        _tasaPct = _tarifa.TasaInteresMoraMensual * 100m;
+        _copiaNombre = _tarifa.Nombre + " (nueva versión)";
+        _cargos.Clear();
+        _cargos.AddRange(_tarifa.CargosFijos.Select(c => new FilaCargo { Categoria = Enum.Parse<CategoriaUso>(c.CategoriaUso), Estrato = c.Estrato, Valor = c.Valor }));
+        _rangos.Clear();
+        _rangos.AddRange(_tarifa.Rangos.Select(r => new FilaRango { Tipo = Enum.Parse<TipoRango>(r.Tipo), Desde = r.M3Desde, Hasta = r.M3Hasta, ValorM3 = r.ValorM3 }));
+        _subsidios.Clear();
+        _subsidios.AddRange(_tarifa.Subsidios.Select(s => new FilaSubsidio { Categoria = Enum.Parse<CategoriaUso>(s.CategoriaUso), Estrato = s.Estrato, Tipo = Enum.Parse<TipoAjusteTarifa>(s.Tipo), PorcentajePct = s.Porcentaje * 100m }));
+    }
+
+    private void AgregarRango()
+    {
+        var ultimo = _rangos.OrderBy(r => r.Desde).LastOrDefault();
+        var desde = ultimo?.Hasta ?? (ultimo is null ? 0 : ultimo.Desde + 1);
+        if (ultimo is not null && ultimo.Hasta is null) { ultimo.Hasta = ultimo.Desde + 16; desde = ultimo.Hasta.Value; }
+        _rangos.Add(new FilaRango { Tipo = ultimo is null ? TipoRango.Basico : (ultimo.Tipo == TipoRango.Basico ? TipoRango.Complementario : TipoRango.Suntuario), Desde = desde, Hasta = null });
+    }
+
+    private async Task GuardarAsync()
+    {
+        if (_tarifa is null) return;
+        var r = await Mediador.EnviarAsync(new EditarTarifa(
+            _tarifa.Id, _nombre, Fecha(_desde), _tasaPct / 100m,
+            _cargos.Select(c => new CargoFijoEntrada(c.Estrato, c.Categoria, c.Valor)).ToList(),
+            _rangos.Select(x => new RangoEntrada(x.Tipo, x.Desde, x.Hasta, x.ValorM3)).ToList(),
+            _subsidios.Select(s => new SubsidioEntrada(s.Estrato, s.Categoria, s.Tipo, s.PorcentajePct / 100m)).ToList()));
+        Avisar(r, "Tarifa guardada.");
+        if (r.Exito) { await CargarListaAsync(); await AbrirAsync(_tarifa.Id); }
+    }
+
+    private async Task PonerVigenteAsync()
+    {
+        if (_tarifa is null) return;
+        await GuardarAsync();
+        var r = await Mediador.EnviarAsync(new PonerTarifaVigente(_tarifa.Id));
+        Avisar(r, "La tarifa está vigente. La anterior quedó cerrada el día antes.");
+        if (r.Exito) { await CargarListaAsync(); await AbrirAsync(_tarifa.Id); }
+    }
+
+    private async Task CopiarAsync()
+    {
+        if (_tarifa is null) return;
+        var r = await Mediador.EnviarAsync(new CopiarTarifa(_tarifa.Id, _copiaNombre, Fecha(_copiaDesde)));
+        Avisar(r, "Copia creada en borrador.");
+        if (r.Exito && r.Id is int id) { await CargarListaAsync(); await AbrirAsync(id); }
+    }
+
+    private async Task SimularAsync()
+    {
+        if (_tarifa is null) return;
+        _simulacion = await Mediador.ConsultarAsync(new SimularLiquidacion(_tarifa.Id, _simEstrato, _simCategoria, _simM3, _simMeses));
+    }
+
+    private void Avisar(ResultadoDto r, string exito) =>
+        Snackbar.Add(r.Exito ? exito : (r.Mensaje ?? "No se pudo completar."), r.Exito ? Severity.Success : Severity.Error);
+
+    private static DateOnly Fecha(DateTime? f) => DateOnly.FromDateTime(f ?? DateTime.Today);
+
+    private static Color ColorEstado(string estado) => estado switch
+    {
+        nameof(EstadoTarifa.Vigente) => Color.Success,
+        nameof(EstadoTarifa.Cerrada) => Color.Default,
+        _ => Color.Warning
+    };
+
+    private static string TextoEstado(string estado) => estado switch
+    {
+        nameof(EstadoTarifa.Vigente) => "Vigente",
+        nameof(EstadoTarifa.Cerrada) => "Cerrada",
+        _ => "Borrador"
+    };
+}
