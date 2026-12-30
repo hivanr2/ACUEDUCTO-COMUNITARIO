@@ -1,0 +1,329 @@
+@page "/recaudo"
+@using AcueductoComunitario.Aplicacion.Recaudo
+@inject IMediador Mediador
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+
+<PageTitle>Recaudo · Acueducto Comunitario</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Recaudo</MudText>
+<MudText Typo="Typo.body2" Class="mb-4">
+    El pago se aplica a las facturas del predio de la más antigua a la más reciente; lo que sobre queda a
+    favor del predio para la siguiente. Nada se borra: un pago equivocado se reversa.
+</MudText>
+
+<MudGrid>
+    <MudItem xs="12" md="5">
+        <MudPaper Class="pa-4">
+            <MudText Typo="Typo.h6" GutterBottom="true">Predio</MudText>
+            <MudTextField @bind-Value="_busqueda" Label="Código del predio, nombre o documento del suscriptor" Immediate="true"
+                          OnKeyUp="BuscarSiEnter" Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.Search" OnAdornmentClick="Buscar" />
+            @if (_resultados is { Count: > 0 })
+            {
+                <MudList T="PredioBuscadoDto" Dense="true" Class="mt-2">
+                    @foreach (var p in _resultados)
+                    {
+                        <MudListItem T="PredioBuscadoDto" OnClick="() => Seleccionar(p)">
+                            <b>@p.Codigo</b> · @p.Suscriptor <MudText Typo="Typo.caption">@p.Direccion</MudText>
+                        </MudListItem>
+                    }
+                </MudList>
+            }
+            else if (_resultados is { Count: 0 })
+            {
+                <MudText Typo="Typo.body2" Class="mt-2">Ningún predio coincide.</MudText>
+            }
+        </MudPaper>
+
+        @if (_cuenta is not null)
+        {
+            <MudPaper Class="pa-4 mt-4">
+                <MudText Typo="Typo.h6">@_cuenta.PredioCodigo · @_cuenta.Suscriptor</MudText>
+                <MudText Typo="Typo.body2" Class="mb-2">@_cuenta.Direccion</MudText>
+                @if (_cuenta.Facturas.Count == 0)
+                {
+                    <MudAlert Severity="Severity.Success" Dense="true">El predio no tiene facturas pendientes.</MudAlert>
+                }
+                else
+                {
+                    <MudTable Items="_cuenta.Facturas" Dense="true">
+                        <HeaderContent>
+                            <MudTh>Factura</MudTh>
+                            <MudTh>Periodo</MudTh>
+                            <MudTh>Vence</MudTh>
+                            <MudTh Style="text-align:right">Saldo</MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd>N.º @context.Numero</MudTd>
+                            <MudTd>@context.Periodo</MudTd>
+                            <MudTd>
+                                <MudText Typo="Typo.body2" Color="@(context.Vencida ? Color.Error : Color.Default)">
+                                    @context.Vencimiento.ToString("dd/MM/yyyy") @(context.Vencida ? "· vencida" : "")
+                                </MudText>
+                            </MudTd>
+                            <MudTd Style="text-align:right">@Pesos(context.Saldo)</MudTd>
+                        </RowTemplate>
+                    </MudTable>
+                }
+                <MudText Typo="Typo.subtitle1" Class="mt-2">Total adeudado: <b>@Pesos(_cuenta.TotalAdeudado)</b></MudText>
+                @if (_cuenta.SaldoAFavor > 0)
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Success">Saldo a favor disponible: <b>@Pesos(_cuenta.SaldoAFavor)</b> (se aplica con el próximo pago)</MudText>
+                }
+
+                <MudDivider Class="my-3" />
+                <MudText Typo="Typo.h6" GutterBottom="true">Registrar pago</MudText>
+                <MudNumericField T="decimal" @bind-Value="_valor" Label="Valor recibido" Min="0" Format="N0" Adornment="Adornment.Start" AdornmentText="$" />
+                <MudSelect T="int" @bind-Value="_medioId" Label="Medio de pago" Class="mt-2">
+                    @foreach (var m in _medios)
+                    {
+                        <MudSelectItem Value="m.Id">@m.Nombre</MudSelectItem>
+                    }
+                </MudSelect>
+                @if (MedioSeleccionado?.ExigeComprobante == true)
+                {
+                    <MudTextField @bind-Value="_comprobante" Label="Número de comprobante" Required="true" MaxLength="60" />
+                }
+                @if (MedioSeleccionado?.Tipo == "Efectivo" && !_cajaAbierta)
+                {
+                    <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">Para recibir efectivo abra su caja primero. <MudLink Href="/caja">Ir a caja</MudLink></MudAlert>
+                }
+                <MudTextField @bind-Value="_observacion" Label="Observación (opcional)" MaxLength="500" />
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3" OnClick="() => _confirmar = true"
+                           Disabled="@(_trabajando || _valor <= 0 || _medioId == 0)">Registrar pago</MudButton>
+            </MudPaper>
+        }
+    </MudItem>
+
+    <MudItem xs="12" md="7">
+        @if (_ultimo is not null)
+        {
+            <MudPaper Class="pa-4 mb-4" Style="border-left: 4px solid var(--mud-palette-success)">
+                <div class="d-flex align-center">
+                    <MudText Typo="Typo.h6">Pago registrado N.º @_ultimo.PagoId</MudText>
+                    <MudSpacer />
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.Print" OnClick="() => AbrirRecibo(_ultimo.PagoId!.Value)">Recibo</MudButton>
+                </div>
+                @if (_ultimo.Aplicaciones.Count == 0)
+                {
+                    <MudText Typo="Typo.body2">No había facturas pendientes: el valor completo queda a favor del predio.</MudText>
+                }
+                else
+                {
+                    <MudList T="string" Dense="true">
+                        @foreach (var a in _ultimo.Aplicaciones)
+                        {
+                            <MudListItem T="string">Factura N.º @a.FacturaNumero: @Pesos(a.Valor)</MudListItem>
+                        }
+                    </MudList>
+                }
+                @if (_ultimo.SaldoAFavor > 0)
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Success">Queda a favor: <b>@Pesos(_ultimo.SaldoAFavor)</b></MudText>
+                }
+            </MudPaper>
+        }
+
+        <MudPaper Class="pa-4">
+            <div class="d-flex align-center mb-2 gap-3">
+                <MudText Typo="Typo.h6">Pagos del día</MudText>
+                <MudDatePicker Date="_dia" DateChanged="CambiarDia" DateFormat="dd/MM/yyyy" Style="max-width:160px" />
+                <MudSpacer />
+                <MudSwitch T="bool" @bind-Value="_soloMios" Label="Solo los míos" Color="Color.Primary" @bind-Value:after="CargarPagosDelDiaAsync" />
+            </div>
+            @if (_pagosDelDia is null)
+            {
+                <MudProgressLinear Indeterminate="true" />
+            }
+            else
+            {
+                <MudTable Items="_pagosDelDia" Dense="true" Hover="true">
+                    <HeaderContent>
+                        <MudTh>Hora</MudTh>
+                        <MudTh>Predio</MudTh>
+                        <MudTh>Medio</MudTh>
+                        <MudTh Style="text-align:right">Valor</MudTh>
+                        <MudTh>Estado</MudTh>
+                        <MudTh></MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd>@context.FechaUtc.ToLocalTime().ToString("HH:mm")</MudTd>
+                        <MudTd><b>@context.PredioCodigo</b> <MudText Typo="Typo.caption">@context.Suscriptor</MudText></MudTd>
+                        <MudTd>@context.Medio @(context.Comprobante is null ? "" : $"· {context.Comprobante}")</MudTd>
+                        <MudTd Style="text-align:right">@Pesos(context.Valor)</MudTd>
+                        <MudTd>
+                            <MudChip T="string" Size="Size.Small" Color="@ColorEstado(context.Estado)">@NombreEstado(context.Estado)</MudChip>
+                        </MudTd>
+                        <MudTd>
+                            <MudIconButton Icon="@Icons.Material.Filled.Print" Size="Size.Small" OnClick="() => AbrirRecibo(context.Id)" title="Recibo" />
+                            @if (context.Estado == "Aplicado")
+                            {
+                                <MudIconButton Icon="@Icons.Material.Filled.Undo" Size="Size.Small" Color="Color.Error" OnClick="() => PedirReversion(context)" title="Reversar" />
+                            }
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+                <MudText Typo="Typo.body2" Class="mt-2">Total del día: <b>@Pesos(_pagosDelDia.Sum(p => p.Valor))</b> (@_pagosDelDia.Count(p => p.Estado != "Reversion") pagos)</MudText>
+            }
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+
+<MudDialog @bind-Visible="_confirmar" Options="new DialogOptions { CloseOnEscapeKey = true }">
+    <TitleContent>Confirmar el pago</TitleContent>
+    <DialogContent>
+        @if (_cuenta is not null)
+        {
+            <MudText>Predio <b>@_cuenta.PredioCodigo</b> · @_cuenta.Suscriptor</MudText>
+            <MudText>Valor: <b>@Pesos(_valor)</b> por <b>@MedioSeleccionado?.Nombre</b>@(string.IsNullOrWhiteSpace(_comprobante) ? "" : $", comprobante {_comprobante}")</MudText>
+            <MudText Typo="Typo.body2" Class="mt-2">Se aplicará a las facturas pendientes de la más antigua a la más reciente.</MudText>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => _confirmar = false">Volver</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Registrar" Disabled="_trabajando">Registrar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+<MudDialog @bind-Visible="_reversar" Options="new DialogOptions { CloseOnEscapeKey = true }">
+    <TitleContent>Reversar el pago N.º @_aReversar?.Id</TitleContent>
+    <DialogContent>
+        @if (_aReversar is not null)
+        {
+            <MudText>@Pesos(_aReversar.Valor) del predio <b>@_aReversar.PredioCodigo</b>, por @_aReversar.Medio.</MudText>
+            <MudText Typo="Typo.body2" Class="mb-2">Las facturas recuperan el saldo que este pago había cubierto. El pago original queda marcado como reversado; no se borra.</MudText>
+            <MudTextField @bind-Value="_motivoReversion" Label="Motivo" Required="true" Lines="2" MaxLength="400" />
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => _reversar = false">Volver</MudButton>
+        <MudButton Color="Color.Error" Variant="Variant.Filled" OnClick="Reversar" Disabled="@(_trabajando || string.IsNullOrWhiteSpace(_motivoReversion))">Reversar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private string _busqueda = string.Empty;
+    private IReadOnlyList<PredioBuscadoDto>? _resultados;
+    private EstadoDeCuentaDto? _cuenta;
+    private IReadOnlyList<MedioPagoDto> _medios = [];
+    private bool _cajaAbierta;
+
+    private decimal _valor;
+    private int _medioId;
+    private string? _comprobante;
+    private string? _observacion;
+    private bool _confirmar;
+    private bool _trabajando;
+    private ResultadoPagoDto? _ultimo;
+
+    private DateTime? _dia = DateTime.Today;
+    private bool _soloMios = true;
+    private IReadOnlyList<PagoDto>? _pagosDelDia;
+
+    private bool _reversar;
+    private PagoDto? _aReversar;
+    private string? _motivoReversion;
+
+    private MedioPagoDto? MedioSeleccionado => _medios.FirstOrDefault(m => m.Id == _medioId);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _medios = await Mediador.ConsultarAsync(new ListarMediosPago());
+        _medioId = _medios.FirstOrDefault(m => m.Tipo == "Efectivo")?.Id ?? _medios.FirstOrDefault()?.Id ?? 0;
+        _cajaAbierta = await Mediador.ConsultarAsync(new CajaAbiertaDelUsuario()) is not null;
+        await CargarPagosDelDiaAsync();
+    }
+
+    private Task BuscarSiEnter(KeyboardEventArgs e) => e.Key == "Enter" ? Buscar() : Task.CompletedTask;
+
+    private async Task Buscar() => _resultados = await Mediador.ConsultarAsync(new BuscarPrediosParaRecaudo(_busqueda));
+
+    private async Task Seleccionar(PredioBuscadoDto p)
+    {
+        _resultados = null;
+        _busqueda = p.Codigo;
+        _ultimo = null;
+        await CargarCuentaAsync(p.Id);
+        _valor = _cuenta?.TotalAdeudado ?? 0;
+    }
+
+    private async Task CargarCuentaAsync(int predioId) => _cuenta = await Mediador.ConsultarAsync(new EstadoDeCuenta(predioId));
+
+    private async Task Registrar()
+    {
+        if (_cuenta is null) return;
+        _trabajando = true;
+        try
+        {
+            var r = await Mediador.EnviarAsync(new RegistrarPago(_cuenta.PredioId, _valor, _medioId, _comprobante, _observacion));
+            _confirmar = false;
+            if (r.Exito)
+            {
+                _ultimo = r;
+                Snackbar.Add("Pago registrado.", Severity.Success);
+                _comprobante = null;
+                _observacion = null;
+                await CargarCuentaAsync(_cuenta.PredioId);
+                _valor = _cuenta?.TotalAdeudado ?? 0;
+                await CargarPagosDelDiaAsync();
+            }
+            else Snackbar.Add(r.Mensaje ?? "No se pudo registrar el pago.", Severity.Error);
+        }
+        finally { _trabajando = false; }
+    }
+
+    private async Task CambiarDia(DateTime? dia)
+    {
+        _dia = dia;
+        await CargarPagosDelDiaAsync();
+    }
+
+    private async Task CargarPagosDelDiaAsync() =>
+        _pagosDelDia = await Mediador.ConsultarAsync(new PagosDelDia(DateOnly.FromDateTime(_dia ?? DateTime.Today), _soloMios));
+
+    private void PedirReversion(PagoDto p)
+    {
+        _aReversar = p;
+        _motivoReversion = null;
+        _reversar = true;
+    }
+
+    private async Task Reversar()
+    {
+        if (_aReversar is null || string.IsNullOrWhiteSpace(_motivoReversion)) return;
+        _trabajando = true;
+        try
+        {
+            var r = await Mediador.EnviarAsync(new ReversarPago(_aReversar.Id, _motivoReversion));
+            _reversar = false;
+            if (r.Exito)
+            {
+                Snackbar.Add("Pago reversado.", Severity.Success);
+                await CargarPagosDelDiaAsync();
+                if (_cuenta is not null && _cuenta.PredioId == _aReversar.PredioId) await CargarCuentaAsync(_cuenta.PredioId);
+            }
+            else Snackbar.Add(r.Mensaje ?? "No se pudo reversar.", Severity.Error);
+        }
+        finally { _trabajando = false; }
+    }
+
+    private Task AbrirRecibo(int pagoId) => JS.InvokeVoidAsync("open", $"/pagos/{pagoId}/recibo", "_blank").AsTask();
+
+    private static Color ColorEstado(string estado) => estado switch
+    {
+        "Aplicado" => Color.Success,
+        "Reversado" => Color.Warning,
+        "Reversion" => Color.Error,
+        _ => Color.Default
+    };
+
+    private static string NombreEstado(string estado) => estado switch
+    {
+        "Aplicado" => "Aplicado",
+        "Reversado" => "Reversado",
+        "Reversion" => "Reversión",
+        _ => estado
+    };
+
+    private static string Pesos(decimal valor) => "$ " + valor.ToString("N0", System.Globalization.CultureInfo.InvariantCulture).Replace(',', '.');
+}

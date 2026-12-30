@@ -101,6 +101,7 @@ public sealed class FacturarPeriodoManejador(IUnidadDeTrabajo udt, IAcueductoAct
             await udt.EjecutarEnTransaccionAsync(async ctx =>
             {
                 var numero = await udt.Facturas.MaxAsync(f => (long?)f.Numero, ctx) ?? 0;
+                var emitidasDelLote = new List<Factura>();
                 foreach (var predio in lote)
                 {
                     if (!suscriptores.TryGetValue(predio.SuscriptorId, out var suscriptor))
@@ -188,6 +189,7 @@ public sealed class FacturarPeriodoManejador(IUnidadDeTrabajo udt, IAcueductoAct
                         });
 
                     udt.Agregar(factura);
+                    emitidasDelLote.Add(factura);
                     emitidas++;
                     totalFacturado += total;
                     primerNumero ??= numero;
@@ -195,6 +197,15 @@ public sealed class FacturarPeriodoManejador(IUnidadDeTrabajo udt, IAcueductoAct
                 }
 
                 await udt.GuardarAsync(ctx);
+
+                // Un saldo a favor que dejó un pago anterior se aplica de una a la factura recién emitida,
+                // para que no se quede quieto mientras el suscriptor ve una factura con saldo.
+                var conSaldoAFavor = await udt.Pagos
+                    .Where(p => p.Estado == Dominio.Recaudo.EstadoPago.Aplicado && p.SaldoAFavor > 0)
+                    .Select(p => p.PredioId).Distinct().ToListAsync(ctx);
+                foreach (var factura in emitidasDelLote.Where(f => f.Saldo > 0 && conSaldoAFavor.Contains(f.PredioId)))
+                    await Recaudo.AplicadorSaldoAFavor.AplicarAsync(udt, factura.PredioId, [factura], ctx);
+                if (conSaldoAFavor.Count > 0) await udt.GuardarAsync(ctx);
             }, ct);
         }
 

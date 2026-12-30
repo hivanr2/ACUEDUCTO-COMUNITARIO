@@ -5,6 +5,7 @@ using AcueductoComunitario.Infraestructura.Archivos;
 using AcueductoComunitario.Infraestructura.Auditoria;
 using AcueductoComunitario.Infraestructura.Identidad;
 using AcueductoComunitario.Infraestructura.Persistencia;
+using AcueductoComunitario.Infraestructura.Recaudo;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -61,6 +62,7 @@ public static class RegistroInfraestructura
         servicios.AddSingleton<Aplicacion.Lecturas.ILectorDeHojas>(sp => sp.GetRequiredService<HojasClosedXml>());
         servicios.AddSingleton<Aplicacion.Lecturas.IEscritorDeHojas>(sp => sp.GetRequiredService<HojasClosedXml>());
         servicios.AddSingleton<Aplicacion.Facturacion.IGeneradorPdfFactura, Facturacion.GeneradorPdfFacturaQuestPdf>();
+        servicios.AddSingleton<Aplicacion.Recaudo.IGeneradorPdfRecibo, GeneradorPdfReciboQuestPdf>();
 
         var identidad = servicios.AddIdentityCore<Usuario>(o =>
             {

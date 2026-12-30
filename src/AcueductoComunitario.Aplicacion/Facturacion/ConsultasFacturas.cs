@@ -108,12 +108,12 @@ public sealed class ResumenFacturacionPeriodoManejador(IUnidadDeTrabajo udt)
 }
 
 /// <summary>Lo que un predio debe: sus facturas con saldo y el total.</summary>
-public sealed record EstadoDeCuentaDelPredio(int PredioId) : IConsulta<EstadoDeCuentaDto?>;
+public sealed record EstadoDeCuentaDelPredio(int PredioId) : IConsulta<CuentaDelPredioDto?>;
 
 public sealed class EstadoDeCuentaDelPredioManejador(IUnidadDeTrabajo udt)
-    : IManejadorConsulta<EstadoDeCuentaDelPredio, EstadoDeCuentaDto?>
+    : IManejadorConsulta<EstadoDeCuentaDelPredio, CuentaDelPredioDto?>
 {
-    public async Task<EstadoDeCuentaDto?> ManejarAsync(EstadoDeCuentaDelPredio consulta, CancellationToken ct)
+    public async Task<CuentaDelPredioDto?> ManejarAsync(EstadoDeCuentaDelPredio consulta, CancellationToken ct)
     {
         var predio = await udt.Predios.FirstOrDefaultAsync(p => p.Id == consulta.PredioId, ct);
         if (predio is null) return null;
@@ -126,6 +126,6 @@ public sealed class EstadoDeCuentaDelPredioManejador(IUnidadDeTrabajo udt)
                 f.ConsumoM3, f.Total, f.Saldo, f.Estado.ToString(), f.HashPdf != null, f.SinAutorizacionDatos))
             .ToListAsync(ct);
 
-        return new EstadoDeCuentaDto(predio.Id, predio.Codigo, facturas.Sum(f => f.Saldo), facturas);
+        return new CuentaDelPredioDto(predio.Id, predio.Codigo, facturas.Sum(f => f.Saldo), facturas);
     }
 }

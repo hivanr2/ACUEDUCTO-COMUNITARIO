@@ -1,0 +1,201 @@
+@page "/caja"
+@using AcueductoComunitario.Aplicacion.Recaudo
+@inject IMediador Mediador
+@inject ISnackbar Snackbar
+
+<PageTitle>Caja · Acueducto Comunitario</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Caja</MudText>
+<MudText Typo="Typo.body2" Class="mb-4">
+    La caja es por cajero y jornada: se abre con una base, recibe el efectivo del día y se cierra contando.
+    Solo el efectivo entra al arqueo; los demás medios se muestran por información.
+</MudText>
+
+<MudGrid>
+    <MudItem xs="12" md="5">
+        @if (_cargando)
+        {
+            <MudProgressLinear Indeterminate="true" />
+        }
+        else if (_abierta is null)
+        {
+            <MudPaper Class="pa-4">
+                <MudText Typo="Typo.h6" GutterBottom="true">Abrir caja</MudText>
+                <MudNumericField T="decimal" @bind-Value="_base" Label="Base inicial (efectivo con el que arranca)" Min="0" Format="N0" Adornment="Adornment.Start" AdornmentText="$" />
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3" OnClick="Abrir" Disabled="_trabajando">Abrir caja</MudButton>
+            </MudPaper>
+        }
+        else
+        {
+            <MudPaper Class="pa-4">
+                <div class="d-flex align-center">
+                    <MudText Typo="Typo.h6">Caja abierta</MudText>
+                    <MudSpacer />
+                    <MudChip T="string" Color="Color.Success" Size="Size.Small">Abierta</MudChip>
+                </div>
+                <MudText Typo="Typo.body2">Desde el @_abierta.AperturaUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</MudText>
+                <MudText Typo="Typo.body2">Base: <b>@Pesos(_abierta.Base)</b></MudText>
+
+                <MudTable Items="_abierta.TotalesPorMedio" Dense="true" Class="mt-3">
+                    <HeaderContent>
+                        <MudTh>Medio</MudTh>
+                        <MudTh Style="text-align:right">Pagos</MudTh>
+                        <MudTh Style="text-align:right">Total</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd>@context.Medio</MudTd>
+                        <MudTd Style="text-align:right">@context.Cantidad</MudTd>
+                        <MudTd Style="text-align:right">@Pesos(context.Total)</MudTd>
+                    </RowTemplate>
+                </MudTable>
+
+                <MudText Typo="Typo.subtitle1" Class="mt-3">Efectivo esperado ahora: <b>@Pesos(_abierta.EfectivoEsperadoAhora)</b></MudText>
+
+                <MudDivider Class="my-3" />
+                <MudText Typo="Typo.h6" GutterBottom="true">Cerrar caja</MudText>
+                <MudNumericField T="decimal" @bind-Value="_contado" Label="Efectivo contado" Min="0" Format="N0" Adornment="Adornment.Start" AdornmentText="$" />
+                @{ var diferencia = _contado - _abierta.EfectivoEsperadoAhora; }
+                <MudText Typo="Typo.body1" Class="mt-2" Color="@(diferencia == 0 ? Color.Success : Color.Error)">
+                    Diferencia: <b>@Pesos(diferencia)</b> @(diferencia > 0 ? "(sobra)" : diferencia < 0 ? "(falta)" : "(cuadra)")
+                </MudText>
+                <MudTextField @bind-Value="_observacionCierre" Label="Observación (opcional)" Lines="2" MaxLength="500" />
+                <MudButton Variant="Variant.Filled" Color="Color.Secondary" Class="mt-3" OnClick="() => _confirmarCierre = true" Disabled="_trabajando">Cerrar caja</MudButton>
+            </MudPaper>
+        }
+    </MudItem>
+
+    <MudItem xs="12" md="7">
+        <MudPaper Class="pa-4">
+            <div class="d-flex align-center mb-2">
+                <MudText Typo="Typo.h6">Historial de cajas</MudText>
+                <MudSpacer />
+                <MudSwitch T="bool" @bind-Value="_soloMias" Label="Solo las mías" Color="Color.Primary" @bind-Value:after="CargarHistorialAsync" />
+            </div>
+            @if (_historial is null)
+            {
+                <MudProgressLinear Indeterminate="true" />
+            }
+            else
+            {
+                <MudTable Items="_historial" Dense="true" Hover="true">
+                    <HeaderContent>
+                        <MudTh>Apertura</MudTh>
+                        <MudTh>Cierre</MudTh>
+                        <MudTh>Cajero</MudTh>
+                        <MudTh Style="text-align:right">Base</MudTh>
+                        <MudTh Style="text-align:right">Esperado</MudTh>
+                        <MudTh Style="text-align:right">Contado</MudTh>
+                        <MudTh Style="text-align:right">Diferencia</MudTh>
+                        <MudTh>Estado</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd>@context.AperturaUtc.ToLocalTime().ToString("dd/MM/yy HH:mm")</MudTd>
+                        <MudTd>@(context.CierreUtc?.ToLocalTime().ToString("dd/MM/yy HH:mm") ?? "—")</MudTd>
+                        <MudTd>@context.CajeroUsuarioId</MudTd>
+                        <MudTd Style="text-align:right">@Pesos(context.Base)</MudTd>
+                        <MudTd Style="text-align:right">@(context.Esperado is decimal e ? Pesos(e) : "—")</MudTd>
+                        <MudTd Style="text-align:right">@(context.Contado is decimal c ? Pesos(c) : "—")</MudTd>
+                        <MudTd Style="text-align:right">
+                            @if (context.Diferencia is decimal d)
+                            {
+                                <MudText Typo="Typo.body2" Color="@(d == 0 ? Color.Success : Color.Error)">@Pesos(d)</MudText>
+                            }
+                            else { <span>—</span> }
+                        </MudTd>
+                        <MudTd>
+                            <MudChip T="string" Size="Size.Small" Color="@(context.Estado == "Abierta" ? Color.Success : Color.Default)">@context.Estado</MudChip>
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+            }
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+
+<MudDialog @bind-Visible="_confirmarCierre" Options="new DialogOptions { CloseOnEscapeKey = true }">
+    <TitleContent>Cerrar la caja</TitleContent>
+    <DialogContent>
+        @if (_abierta is not null)
+        {
+            <MudText>Efectivo esperado: <b>@Pesos(_abierta.EfectivoEsperadoAhora)</b></MudText>
+            <MudText>Efectivo contado: <b>@Pesos(_contado)</b></MudText>
+            <MudText Color="@((_contado - _abierta.EfectivoEsperadoAhora) == 0 ? Color.Success : Color.Error)">
+                Diferencia: <b>@Pesos(_contado - _abierta.EfectivoEsperadoAhora)</b>
+            </MudText>
+            <MudText Typo="Typo.body2" Class="mt-2">Después de cerrar no se reciben más pagos en efectivo con esta caja.</MudText>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => _confirmarCierre = false">Volver</MudButton>
+        <MudButton Color="Color.Secondary" Variant="Variant.Filled" OnClick="Cerrar" Disabled="_trabajando">Cerrar caja</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private CajaSesionDto? _abierta;
+    private IReadOnlyList<CajaSesionDto>? _historial;
+    private bool _cargando = true;
+    private bool _trabajando;
+    private bool _soloMias = true;
+    private bool _confirmarCierre;
+
+    private decimal _base;
+    private decimal _contado;
+    private string? _observacionCierre;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarAbiertaAsync();
+        await CargarHistorialAsync();
+    }
+
+    private async Task CargarAbiertaAsync()
+    {
+        _cargando = true;
+        _abierta = await Mediador.ConsultarAsync(new CajaAbiertaDelUsuario());
+        if (_abierta is not null && _contado == 0) _contado = _abierta.EfectivoEsperadoAhora;
+        _cargando = false;
+    }
+
+    private async Task CargarHistorialAsync() => _historial = await Mediador.ConsultarAsync(new ListarCajas(SoloMias: _soloMias));
+
+    private async Task Abrir()
+    {
+        _trabajando = true;
+        try
+        {
+            var r = await Mediador.EnviarAsync(new AbrirCaja(_base));
+            if (r.Exito)
+            {
+                Snackbar.Add("Caja abierta.", Severity.Success);
+                _contado = 0;
+                await CargarAbiertaAsync();
+                await CargarHistorialAsync();
+            }
+            else Snackbar.Add(r.Mensaje ?? "No se pudo abrir la caja.", Severity.Error);
+        }
+        finally { _trabajando = false; }
+    }
+
+    private async Task Cerrar()
+    {
+        _trabajando = true;
+        try
+        {
+            var r = await Mediador.EnviarAsync(new CerrarCaja(_contado, _observacionCierre));
+            _confirmarCierre = false;
+            if (r.Exito)
+            {
+                Snackbar.Add("Caja cerrada.", Severity.Success);
+                _contado = 0;
+                _observacionCierre = null;
+                await CargarAbiertaAsync();
+                await CargarHistorialAsync();
+            }
+            else Snackbar.Add(r.Mensaje ?? "No se pudo cerrar la caja.", Severity.Error);
+        }
+        finally { _trabajando = false; }
+    }
+
+    private static string Pesos(decimal valor) => "$ " + valor.ToString("N0", System.Globalization.CultureInfo.InvariantCulture).Replace(',', '.');
+}

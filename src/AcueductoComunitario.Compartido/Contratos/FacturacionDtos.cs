@@ -83,4 +83,4 @@ public sealed record ListaFacturasDto(IReadOnlyList<FacturaResumenDto> Filas, in
 public sealed record ResumenFacturacionPeriodoDto(
     int PeriodoId, string Periodo, string Estado, int PrediosActivos, int PrediosConConsumo, int FacturasEmitidas, decimal TotalFacturado, decimal SaldoPendiente);
 
-public sealed record EstadoDeCuentaDto(int PredioId, string PredioCodigo, decimal TotalAdeudado, IReadOnlyList<FacturaResumenDto> FacturasConSaldo);
+public sealed record CuentaDelPredioDto(int PredioId, string PredioCodigo, decimal TotalAdeudado, IReadOnlyList<FacturaResumenDto> FacturasConSaldo);
