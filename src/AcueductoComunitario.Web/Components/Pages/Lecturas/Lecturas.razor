@@ -7,7 +7,7 @@
 <MudText Typo="Typo.h4" GutterBottom="true">Lecturas</MudText>
 
 <MudPaper Class="pa-4 mb-4">
-    <MudGrid AlignItems="AlignItems.Center">
+    <MudGrid Class="align-center">
         <MudItem xs="12" md="4">
             <MudSelect T="int?" Value="_periodoId" ValueChanged="CambiarPeriodoAsync" Label="Periodo (planilla)" Dense="true">
                 @foreach (var p in _periodos)
