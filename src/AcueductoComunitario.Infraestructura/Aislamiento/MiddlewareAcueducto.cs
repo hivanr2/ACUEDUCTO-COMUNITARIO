@@ -1,75 +1,26 @@
-using System.Security.Claims;
 using AcueductoComunitario.Aplicacion.Comun;
-using AcueductoComunitario.Compartido;
-using AcueductoComunitario.Infraestructura.Identidad;
 using AcueductoComunitario.Infraestructura.Persistencia;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace AcueductoComunitario.Infraestructura.Aislamiento;
 
 /// <summary>
-/// Primera barrera en HTTP. Modo Local: AcueductoId fijo de appsettings. Modo Nube: el claim
-/// de la sesión manda; si no hay sesión (portal público), el subdominio. Un usuario autenticado
-/// cuyo claim no coincide con el subdominio recibe 403.
+/// Primera barrera en HTTP: fija el acueducto de la petición con la regla de <see cref="ResolutorAcueducto"/>.
+/// Un usuario autenticado cuyo claim no coincide con el subdominio recibe 403.
 /// </summary>
-public sealed class MiddlewareAcueducto(RequestDelegate siguiente, IOptions<OpcionesSistema> opciones)
+public sealed class MiddlewareAcueducto(RequestDelegate siguiente)
 {
-    private readonly OpcionesSistema _opciones = opciones.Value;
-
-    public async Task InvokeAsync(HttpContext http, IAcueductoActual actual, AcueductoDbContext db)
+    public async Task InvokeAsync(HttpContext http, IAcueductoActual actual, AcueductoDbContext db, ResolutorAcueducto resolutor)
     {
-        if (_opciones.Modo == ModoOperacion.Local)
+        var resolucion = await resolutor.ResolverAsync(http.User, http.Request.Host.Host, db, http.RequestAborted);
+        if (resolucion.SesionDeOtroAcueducto)
         {
-            // Sin acueducto todavía (instalación recién creada) la petición sigue sin fijar: es lo que
-            // deja llegar a la configuración inicial, que es quien lo crea.
-            if (await http.RequestServices.GetRequiredService<AcueductoLocal>().IdAsync(db, http.RequestAborted) is int local)
-                actual.Fijar(local);
-            await siguiente(http);
+            http.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await http.Response.WriteAsync("La sesión pertenece a otro acueducto.");
             return;
         }
 
-        var esProveedor = http.User.HasClaim(Reclamos.EsProveedor, "true");
-        int? porSesion = int.TryParse(http.User.FindFirstValue(Reclamos.AcueductoId), out var c) ? c : null;
-        int? porSubdominio = await ResolverPorSubdominioAsync(http, db);
-
-        if (porSesion is int s)
-        {
-            if (porSubdominio is int d && d != s && !esProveedor)
-            {
-                http.Response.StatusCode = StatusCodes.Status403Forbidden;
-                await http.Response.WriteAsync("La sesión pertenece a otro acueducto.");
-                return;
-            }
-            actual.Fijar(s, esProveedor);
-        }
-        else if (porSubdominio is int d)
-        {
-            actual.Fijar(d, esProveedor);
-        }
-        else if (esProveedor)
-        {
-            // El proveedor fuera de un acueducto: solo ve tablas globales hasta que fije uno.
-            actual.Fijar(-1, esProveedor: true);
-        }
-
+        resolucion.AplicarA(actual);
         await siguiente(http);
-    }
-
-    private async Task<int?> ResolverPorSubdominioAsync(HttpContext http, AcueductoDbContext db)
-    {
-        var host = http.Request.Host.Host;
-        if (string.IsNullOrEmpty(_opciones.DominioBase) || !host.EndsWith("." + _opciones.DominioBase, StringComparison.OrdinalIgnoreCase))
-            return null;
-
-        var codigo = host[..^(_opciones.DominioBase.Length + 1)].ToLowerInvariant();
-        if (codigo is "www" or "app" or "admin") return null;
-
-        return await db.AcueductosSet.AsNoTracking()
-            .Where(a => a.Codigo == codigo && a.Activo)
-            .Select(a => (int?)a.Id)
-            .FirstOrDefaultAsync(http.RequestAborted);
     }
 }

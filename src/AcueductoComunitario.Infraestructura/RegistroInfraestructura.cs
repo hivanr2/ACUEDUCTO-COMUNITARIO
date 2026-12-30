@@ -26,6 +26,7 @@ public static class RegistroInfraestructura
 
         servicios.AddScoped<IAcueductoActual, AcueductoActual>();
         servicios.AddSingleton<AcueductoLocal>();
+        servicios.AddSingleton<ResolutorAcueducto>();
         if (esProcesoSinHttp)
         {
             servicios.AddScoped<IUsuarioActual, UsuarioSistema>();

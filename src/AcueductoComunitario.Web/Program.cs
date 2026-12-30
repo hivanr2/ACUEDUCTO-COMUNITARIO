@@ -3,7 +3,9 @@ using AcueductoComunitario.Infraestructura;
 using AcueductoComunitario.Infraestructura.Identidad;
 using AcueductoComunitario.Web.Components;
 using AcueductoComunitario.Web.Sesion;
+using AcueductoComunitario.Aplicacion.Comun;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Components.Server.Circuits;
 using MudBlazor.Services;
 using Serilog;
 
@@ -17,6 +19,12 @@ builder.Services.AddCascadingAuthenticationState();
 
 builder.Services.AgregarAplicacion();
 builder.Services.AgregarInfraestructura(builder.Configuration);
+
+// Las páginas interactivas corren en un circuito con su propio ámbito: usuario y acueducto se fijan
+// ahí al abrirse (CircuitoSesion). La última inscripción de IUsuarioActual es la que resuelve el contenedor.
+builder.Services.AddScoped<SesionDelCircuito>();
+builder.Services.AddScoped<CircuitHandler, CircuitoSesion>();
+builder.Services.AddScoped<IUsuarioActual, UsuarioActualWeb>();
 
 // Oficina: sesión con cookies. El rol por acueducto y el acueducto van como claims
 // (Reclamos.AcueductoId, Reclamos.Rol) que se agregan al iniciar sesión.
