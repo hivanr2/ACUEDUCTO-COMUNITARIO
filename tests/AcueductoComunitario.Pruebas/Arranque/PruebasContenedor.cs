@@ -34,9 +34,14 @@ public sealed class PruebasContenedor
     {
         var servicios = new ServiceCollection();
         servicios.AddLogging(b => b.SetMinimumLevel(LogLevel.Warning));
-        // Lo que el host web registra por su cuenta y SignInManager e Identity exigen.
-        servicios.AddAuthentication();
-        servicios.AddDataProtection();
+        if (!esProcesoSinHttp)
+        {
+            // Lo que el host web registra por su cuenta. Trabajos (Host genérico) no lo tiene, y la
+            // prueba lo imita tal cual: el 29/12/2026 Trabajos se caía en Build() por registrar
+            // SignInManager sin autenticación mientras esta prueba, con AddAuthentication para ambos, pasaba.
+            servicios.AddAuthentication();
+            servicios.AddDataProtection();
+        }
         servicios.AgregarAplicacion();
         servicios.AgregarInfraestructura(Configuracion(), esProcesoSinHttp);
         return servicios.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });

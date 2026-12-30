@@ -55,10 +55,7 @@ public static class RegistroInfraestructura
 
         servicios.AddSingleton<IAlmacenamiento, AlmacenamientoDisco>();
 
-        servicios.Configure<OpcionesJwt>(configuracion.GetSection(OpcionesJwt.Seccion));
-        servicios.AddScoped<EmisorJwt>();
-
-        servicios.AddIdentityCore<Usuario>(o =>
+        var identidad = servicios.AddIdentityCore<Usuario>(o =>
             {
                 o.Password.RequiredLength = 10;
                 o.User.RequireUniqueEmail = true;
@@ -66,9 +63,18 @@ public static class RegistroInfraestructura
                 o.Lockout.MaxFailedAccessAttempts = 5;
             })
             .AddRoles<IdentityRole>()
-            .AddEntityFrameworkStores<AcueductoDbContext>()
-            .AddSignInManager()
-            .AddDefaultTokenProviders();
+            .AddEntityFrameworkStores<AcueductoDbContext>();
+
+        // Iniciar sesión, emitir JWT y los tokens de Identity (recuperar contraseña, confirmar correo)
+        // necesitan autenticación y protección de datos, que solo existen en un host web. Trabajos y el
+        // instalador no inician sesión de nadie: registrarlos ahí hacía fallar builder.Build() con
+        // "Unable to resolve service for type IAuthenticationSchemeProvider" (29/12/2026).
+        if (!esProcesoSinHttp)
+        {
+            servicios.Configure<OpcionesJwt>(configuracion.GetSection(OpcionesJwt.Seccion));
+            servicios.AddScoped<EmisorJwt>();
+            identidad.AddSignInManager().AddDefaultTokenProviders();
+        }
 
         return servicios;
     }
