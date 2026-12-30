@@ -1,0 +1,148 @@
+@page "/auditoria-excel"
+@using AcueductoComunitario.Aplicacion.Comun
+@using AcueductoComunitario.Aplicacion.Facturacion
+@using AcueductoComunitario.Compartido.Contratos
+@using AcueductoComunitario.Dominio.Ciclo
+@using Microsoft.EntityFrameworkCore
+@inject IMediador Mediador
+@inject IUnidadDeTrabajo Udt
+@inject ISnackbar Snackbar
+
+<PageTitle>Auditoría contra Excel · Acueducto Comunitario</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Auditoría de la facturación contra la planilla de Excel</MudText>
+<MudText Typo="Typo.body1" Class="mb-4">
+    Compara, predio por predio, lo que el sistema facturó en un periodo con la planilla de Excel con la que se venía
+    facturando. La hoja necesita una columna <b>Codigo</b> (el código del predio) y las cifras que quiera comparar:
+    LecturaAnterior, LecturaActual, Consumo, CargoFijo, ValorConsumo, Subsidio, SaldoAnterior, Interes, Total.
+    Se reconocen por el encabezado, sin importar tildes ni mayúsculas.
+</MudText>
+
+<MudPaper Class="pa-4 mb-4">
+    <MudGrid Class="align-center">
+        <MudItem xs="12" md="4">
+            <MudSelect T="int?" @bind-Value="_periodoId" Label="Periodo facturado" Dense="true">
+                @foreach (var p in _periodos)
+                {
+                    <MudSelectItem T="int?" Value="@p.Id">@p.Nombre (@p.Inicio.ToString("dd/MM/yyyy") – @p.Fin.ToString("dd/MM/yyyy"))</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" md="3">
+            <MudNumericField T="decimal" @bind-Value="_tolerancia" Label="Tolerancia (pesos)" Min="0" Max="1000" />
+        </MudItem>
+        <MudItem xs="12" md="5">
+            <MudFileUpload T="IBrowserFile" FilesChanged="AuditarAsync" Accept=".xlsx" MaximumFileCount="1">
+                <CustomContent>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.CompareArrows"
+                               Disabled="@(_periodoId is null || _auditando)" OnClick="@context.OpenFilePickerAsync">
+                        @(_auditando ? "Comparando…" : "Elegir la planilla de Excel y comparar")
+                    </MudButton>
+                </CustomContent>
+            </MudFileUpload>
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+@if (_resultado is not null)
+{
+    @if (!_resultado.Exito)
+    {
+        <MudAlert Severity="Severity.Error">@_resultado.Mensaje</MudAlert>
+    }
+    else
+    {
+        <MudAlert Severity="@(_resultado.SinDiferencias ? Severity.Success : Severity.Warning)" Class="mb-4">
+            @if (_resultado.SinDiferencias)
+            {
+                <text><b>Sin diferencias.</b> @_resultado.PrediosComparados predios comparados en @string.Join(", ", _resultado.ColumnasComparadas). Total de la hoja @Pesos(_resultado.TotalHoja) · total del sistema @Pesos(_resultado.TotalSistema).</text>
+            }
+            else
+            {
+                <text>@_resultado.PrediosComparados predios comparados, <b>@_resultado.PrediosConDiferencias con diferencias</b>; @_resultado.EnLaHojaSinFactura.Count en la hoja sin factura; @_resultado.FacturadosSinFilaEnLaHoja.Count facturados sin fila en la hoja. Total de la hoja @Pesos(_resultado.TotalHoja) · total del sistema @Pesos(_resultado.TotalSistema).</text>
+            }
+        </MudAlert>
+
+        @if (_resultado.Diferencias.Count > 0)
+        {
+            <MudPaper Class="pa-4 mb-4">
+                <MudText Typo="Typo.h6" GutterBottom="true">Diferencias por predio y cifra</MudText>
+                <MudTable Items="_resultado.Diferencias" Dense="true" Hover="true" Striped="true">
+                    <HeaderContent>
+                        <MudTh>Predio</MudTh>
+                        <MudTh>Factura</MudTh>
+                        <MudTh>Cifra</MudTh>
+                        <MudTh Style="text-align:right">En la hoja</MudTh>
+                        <MudTh Style="text-align:right">En el sistema</MudTh>
+                        <MudTh Style="text-align:right">Diferencia</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd>@context.PredioCodigo</MudTd>
+                        <MudTd>@context.NumeroFactura</MudTd>
+                        <MudTd>@context.Campo</MudTd>
+                        <MudTd Style="text-align:right">@Cifra(context.Campo, context.ValorHoja)</MudTd>
+                        <MudTd Style="text-align:right">@Cifra(context.Campo, context.ValorSistema)</MudTd>
+                        <MudTd Style="@($"text-align:right; color:{(context.Diferencia > 0 ? "var(--mud-palette-error)" : "var(--mud-palette-warning)")}")">@Cifra(context.Campo, context.Diferencia)</MudTd>
+                    </RowTemplate>
+                </MudTable>
+            </MudPaper>
+        }
+
+        @if (_resultado.EnLaHojaSinFactura.Count > 0)
+        {
+            <MudPaper Class="pa-4 mb-4">
+                <MudText Typo="Typo.h6">En la hoja pero sin factura en el sistema (@_resultado.EnLaHojaSinFactura.Count)</MudText>
+                <MudText Typo="Typo.body2">@string.Join(", ", _resultado.EnLaHojaSinFactura)</MudText>
+            </MudPaper>
+        }
+        @if (_resultado.FacturadosSinFilaEnLaHoja.Count > 0)
+        {
+            <MudPaper Class="pa-4 mb-4">
+                <MudText Typo="Typo.h6">Facturados en el sistema pero sin fila en la hoja (@_resultado.FacturadosSinFilaEnLaHoja.Count)</MudText>
+                <MudText Typo="Typo.body2">@string.Join(", ", _resultado.FacturadosSinFilaEnLaHoja)</MudText>
+            </MudPaper>
+        }
+    }
+}
+
+@code {
+    private List<Periodo> _periodos = [];
+    private int? _periodoId;
+    private decimal _tolerancia = 1;
+    private bool _auditando;
+    private AuditoriaExcelDto? _resultado;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _periodos = await Udt.Periodos
+            .Where(p => p.Estado == EstadoPeriodo.Facturado || p.Estado == EstadoPeriodo.Cerrado)
+            .OrderByDescending(p => p.Numero).ToListAsync();
+        _periodoId = _periodos.FirstOrDefault()?.Id;
+    }
+
+    private async Task AuditarAsync(IBrowserFile archivo)
+    {
+        if (_periodoId is not int periodoId) return;
+        _auditando = true;
+        try
+        {
+            using var flujo = archivo.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
+            using var memoria = new MemoryStream();
+            await flujo.CopyToAsync(memoria);
+            _resultado = await Mediador.ConsultarAsync(new AuditarContraExcel(periodoId, memoria.ToArray(), _tolerancia));
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add("No se pudo leer el archivo: " + ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _auditando = false;
+        }
+    }
+
+    private static readonly System.Globalization.NumberFormatInfo Formato = new() { NumberGroupSeparator = ".", NumberDecimalSeparator = ",", NumberDecimalDigits = 0 };
+    private static string Pesos(decimal v) => "$ " + v.ToString("N0", Formato);
+    private static string Cifra(string campo, decimal v) =>
+        campo is "LecturaAnterior" or "LecturaActual" or "Consumo" ? v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) : Pesos(v);
+}

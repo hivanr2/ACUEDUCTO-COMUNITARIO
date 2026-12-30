@@ -84,3 +84,23 @@ public sealed record ResumenFacturacionPeriodoDto(
     int PeriodoId, string Periodo, string Estado, int PrediosActivos, int PrediosConConsumo, int FacturasEmitidas, decimal TotalFacturado, decimal SaldoPendiente);
 
 public sealed record CuentaDelPredioDto(int PredioId, string PredioCodigo, decimal TotalAdeudado, IReadOnlyList<FacturaResumenDto> FacturasConSaldo);
+
+/// <summary>Resultado de comparar la facturación de un periodo con la planilla de Excel anterior.</summary>
+public sealed record AuditoriaExcelDto(
+    int PeriodoId,
+    int PrediosComparados,
+    int PrediosConDiferencias,
+    IReadOnlyList<string> ColumnasComparadas,
+    IReadOnlyList<DiferenciaExcelDto> Diferencias,
+    IReadOnlyList<string> EnLaHojaSinFactura,
+    IReadOnlyList<string> FacturadosSinFilaEnLaHoja,
+    decimal TotalHoja,
+    decimal TotalSistema,
+    string? Mensaje = null)
+{
+    public bool Exito => Mensaje is null;
+    public bool SinDiferencias => Exito && Diferencias.Count == 0 && EnLaHojaSinFactura.Count == 0 && FacturadosSinFilaEnLaHoja.Count == 0;
+    public static AuditoriaExcelDto Error(string mensaje) => new(0, 0, 0, [], [], [], [], 0, 0, mensaje);
+}
+
+public sealed record DiferenciaExcelDto(string PredioCodigo, long NumeroFactura, string Campo, decimal ValorHoja, decimal ValorSistema, decimal Diferencia);
