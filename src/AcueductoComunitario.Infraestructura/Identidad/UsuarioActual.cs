@@ -2,6 +2,7 @@ using System.Security.Claims;
 using AcueductoComunitario.Aplicacion.Comun;
 using AcueductoComunitario.Dominio.Seguridad;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AcueductoComunitario.Infraestructura.Identidad;
 
@@ -12,8 +13,13 @@ public static class Reclamos
     public const string EsProveedor = "es_proveedor";
 }
 
-/// <summary>Usuario de la petición HTTP en curso, leído de los claims de la cookie o del JWT.</summary>
-public sealed class UsuarioActualHttp(IHttpContextAccessor accesor, IAcueductoActual acueducto, IUnidadDeTrabajo udt) : IUsuarioActual
+/// <summary>
+/// Usuario de la petición HTTP en curso, leído de los claims de la cookie o del JWT.
+/// La unidad de trabajo se pide al vuelo y no en el constructor, a propósito: el DbContext construye
+/// sus interceptores, el de auditoría pide IUsuarioActual, y si éste pidiera el DbContext al nacer el
+/// contenedor entraría en un ciclo sin fin y la aplicación no arrancaría (29/12/2026).
+/// </summary>
+public sealed class UsuarioActualHttp(IHttpContextAccessor accesor, IAcueductoActual acueducto, IServiceProvider servicios) : IUsuarioActual
 {
     private ClaimsPrincipal? Principal => accesor.HttpContext?.User;
     private HashSet<string>? _permisos;
@@ -28,7 +34,7 @@ public sealed class UsuarioActualHttp(IHttpContextAccessor accesor, IAcueductoAc
         if (acueducto.EsProveedor || Rol == Roles.Administrador) return true;
         if (acueducto.AcueductoId is not int id || Rol is null) return false;
 
-        _permisos ??= udt.Permisos
+        _permisos ??= servicios.GetRequiredService<IUnidadDeTrabajo>().Permisos
             .Where(p => p.AcueductoId == id && p.Rol == Rol)
             .Select(p => p.Recurso + ":" + p.Accion)
             .ToHashSet();

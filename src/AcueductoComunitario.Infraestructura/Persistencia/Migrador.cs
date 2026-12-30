@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -23,15 +24,34 @@ public static class Migrador
             return;
         }
 
-        var pendientes = (await db.Database.GetPendingMigrationsAsync(ct)).ToList();
-        if (pendientes.Count == 0)
-        {
-            log.LogInformation("Base de datos al día");
-            return;
-        }
+        // Se dice a dónde se va a conectar ANTES de intentarlo: con una instancia mal escrita la
+        // conexión tarda en fallar y la consola quedaba en blanco sin decir qué estaba esperando.
+        var conexion = db.Database.GetDbConnection();
+        var cadena = new SqlConnectionStringBuilder(conexion.ConnectionString);
+        log.LogInformation("Conectando a SQL Server {Servidor}, base {Base}", cadena.DataSource, cadena.InitialCatalog);
 
-        log.LogInformation("Aplicando {Cantidad} migraciones: {Migraciones}", pendientes.Count, string.Join(", ", pendientes));
-        await db.Database.MigrateAsync(ct);
+        try
+        {
+            var pendientes = (await db.Database.GetPendingMigrationsAsync(ct)).ToList();
+            if (pendientes.Count == 0)
+            {
+                log.LogInformation("Base de datos al día");
+                return;
+            }
+
+            log.LogInformation("Aplicando {Cantidad} migraciones: {Migraciones}", pendientes.Count, string.Join(", ", pendientes));
+            await db.Database.MigrateAsync(ct);
+            log.LogInformation("Migraciones aplicadas");
+        }
+        catch (SqlException ex)
+        {
+            log.LogCritical(
+                "No se pudo preparar la base de datos en {Servidor}: {Mensaje} " +
+                "(revise ConnectionStrings:Acueducto en appsettings.json; con una instancia con nombre, " +
+                "la barra va doble en JSON y el servicio SQL Server Browser debe estar corriendo)",
+                cadena.DataSource, ex.Message);
+            throw;
+        }
     }
 
     /// <summary>Script de RLS y bitácora, embebido en el ensamblado; se aplica por lotes (GO).</summary>

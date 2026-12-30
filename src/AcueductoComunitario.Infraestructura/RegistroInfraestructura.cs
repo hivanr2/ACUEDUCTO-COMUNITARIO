@@ -42,7 +42,10 @@ public static class RegistroInfraestructura
 
         servicios.AddDbContext<AcueductoDbContext>((sp, opciones) =>
         {
-            opciones.UseSqlServer(configuracion.GetConnectionString("Acueducto"), sql => sql.EnableRetryOnFailure());
+            // Reintentos cortos a propósito: con los seis por omisión (hasta 30 s cada uno) una instancia
+            // mal escrita dejaba la consola en blanco más de un minuto antes de decir que no conectaba.
+            opciones.UseSqlServer(configuracion.GetConnectionString("Acueducto"),
+                sql => sql.EnableRetryOnFailure(maxRetryCount: 3, maxRetryDelay: TimeSpan.FromSeconds(5), errorNumbersToAdd: null));
             opciones.AddInterceptors(
                 sp.GetRequiredService<InterceptorSesionSql>(),
                 sp.GetRequiredService<InterceptorAislamientoEscritura>(),
