@@ -1,0 +1,144 @@
+@page "/medios-pago"
+@using AcueductoComunitario.Aplicacion.Recaudo
+@using AcueductoComunitario.Dominio.Recaudo
+@inject IMediador Mediador
+@inject ISnackbar Snackbar
+
+<PageTitle>Medios de pago · Acueducto Comunitario</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Medios de pago</MudText>
+<MudText Typo="Typo.body2" Class="mb-4">
+    Con qué se recibe el dinero: efectivo en caja, transferencia, QR bancario. Los que exigen comprobante no
+    aceptan dos veces el mismo número. Un medio no se borra: se inactiva y los pagos que lo usaron lo conservan.
+</MudText>
+
+<MudGrid>
+    <MudItem xs="12" md="5">
+        <MudPaper Class="pa-4">
+            <MudText Typo="Typo.h6" GutterBottom="true">@(_editandoId is null ? "Nuevo medio de pago" : "Editar medio de pago")</MudText>
+            <MudTextField @bind-Value="_nombre" Label="Nombre" Required="true" MaxLength="60" />
+            <MudSelect T="TipoMedioPago" @bind-Value="_tipo" Label="Tipo" Class="mt-2">
+                <MudSelectItem Value="TipoMedioPago.Efectivo">Efectivo</MudSelectItem>
+                <MudSelectItem Value="TipoMedioPago.Transferencia">Transferencia</MudSelectItem>
+                <MudSelectItem Value="TipoMedioPago.Qr">QR bancario</MudSelectItem>
+                <MudSelectItem Value="TipoMedioPago.Pasarela">Pasarela de pago</MudSelectItem>
+            </MudSelect>
+            <MudCheckBox T="bool" @bind-Value="_exigeComprobante" Label="Exige número de comprobante" Class="mt-2" />
+            <MudTextField @bind-Value="_cuentaPuc" Label="Cuenta PUC (opcional, fase 5)" MaxLength="20" />
+            <div class="d-flex gap-2 mt-3">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Guardar" Disabled="_guardando">Guardar</MudButton>
+                @if (_editandoId is not null)
+                {
+                    <MudButton Variant="Variant.Text" OnClick="Limpiar">Cancelar</MudButton>
+                }
+            </div>
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="12" md="7">
+        <MudPaper Class="pa-4">
+            <div class="d-flex align-center mb-2">
+                <MudText Typo="Typo.h6">Medios registrados</MudText>
+                <MudSpacer />
+                <MudSwitch T="bool" @bind-Value="_verInactivos" Label="Ver inactivos" Color="Color.Primary" @bind-Value:after="CargarAsync" />
+            </div>
+            @if (_medios is null)
+            {
+                <MudProgressLinear Indeterminate="true" />
+            }
+            else
+            {
+                <MudTable Items="_medios" Dense="true" Hover="true">
+                    <HeaderContent>
+                        <MudTh>Nombre</MudTh>
+                        <MudTh>Tipo</MudTh>
+                        <MudTh>Comprobante</MudTh>
+                        <MudTh>Estado</MudTh>
+                        <MudTh></MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd>@context.Nombre</MudTd>
+                        <MudTd>@NombreTipo(context.Tipo)</MudTd>
+                        <MudTd>@(context.ExigeComprobante ? "Obligatorio" : "No")</MudTd>
+                        <MudTd>
+                            <MudChip T="string" Size="Size.Small" Color="@(context.Activo ? Color.Success : Color.Default)">@(context.Activo ? "Activo" : "Inactivo")</MudChip>
+                        </MudTd>
+                        <MudTd>
+                            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="() => Editar(context)" title="Editar" />
+                            <MudIconButton Icon="@(context.Activo ? Icons.Material.Filled.Block : Icons.Material.Filled.CheckCircle)" Size="Size.Small"
+                                           OnClick="() => CambiarEstado(context)" title="@(context.Activo ? "Inactivar" : "Activar")" />
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+            }
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private IReadOnlyList<MedioPagoDto>? _medios;
+    private bool _verInactivos;
+    private bool _guardando;
+
+    private int? _editandoId;
+    private string _nombre = string.Empty;
+    private TipoMedioPago _tipo = TipoMedioPago.Transferencia;
+    private bool _exigeComprobante = true;
+    private string? _cuentaPuc;
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private async Task CargarAsync() => _medios = await Mediador.ConsultarAsync(new ListarMediosPago(SoloActivos: !_verInactivos));
+
+    private static string NombreTipo(string tipo) => tipo switch
+    {
+        nameof(TipoMedioPago.Efectivo) => "Efectivo",
+        nameof(TipoMedioPago.Transferencia) => "Transferencia",
+        nameof(TipoMedioPago.Qr) => "QR bancario",
+        nameof(TipoMedioPago.Pasarela) => "Pasarela",
+        _ => tipo
+    };
+
+    private void Editar(MedioPagoDto m)
+    {
+        _editandoId = m.Id;
+        _nombre = m.Nombre;
+        _tipo = Enum.Parse<TipoMedioPago>(m.Tipo);
+        _exigeComprobante = m.ExigeComprobante;
+        _cuentaPuc = m.CuentaPuc;
+    }
+
+    private void Limpiar()
+    {
+        _editandoId = null;
+        _nombre = string.Empty;
+        _tipo = TipoMedioPago.Transferencia;
+        _exigeComprobante = true;
+        _cuentaPuc = null;
+    }
+
+    private async Task Guardar()
+    {
+        _guardando = true;
+        try
+        {
+            var resultado = _editandoId is int id
+                ? await Mediador.EnviarAsync(new EditarMedioPago(id, _nombre, _tipo, _exigeComprobante, _cuentaPuc))
+                : await Mediador.EnviarAsync(new CrearMedioPago(_nombre, _tipo, _exigeComprobante, _cuentaPuc));
+            if (resultado.Exito)
+            {
+                Snackbar.Add("Medio de pago guardado.", Severity.Success);
+                Limpiar();
+                await CargarAsync();
+            }
+            else Snackbar.Add(resultado.Mensaje ?? "No se pudo guardar.", Severity.Error);
+        }
+        finally { _guardando = false; }
+    }
+
+    private async Task CambiarEstado(MedioPagoDto m)
+    {
+        var resultado = await Mediador.EnviarAsync(new CambiarEstadoMedioPago(m.Id, !m.Activo));
+        if (resultado.Exito) await CargarAsync();
+        else Snackbar.Add(resultado.Mensaje ?? "No se pudo cambiar el estado.", Severity.Error);
+    }
+}

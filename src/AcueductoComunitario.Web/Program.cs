@@ -60,6 +60,7 @@ app.UseAntiforgery();
 app.MapStaticAssets();
 
 app.MapSesion();
+app.MapRecaudo();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 
 app.Run();

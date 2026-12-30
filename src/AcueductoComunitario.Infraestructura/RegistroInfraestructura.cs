@@ -5,6 +5,7 @@ using AcueductoComunitario.Infraestructura.Archivos;
 using AcueductoComunitario.Infraestructura.Auditoria;
 using AcueductoComunitario.Infraestructura.Identidad;
 using AcueductoComunitario.Infraestructura.Persistencia;
+using AcueductoComunitario.Infraestructura.Recaudo;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -56,6 +57,7 @@ public static class RegistroInfraestructura
         servicios.AddScoped<IUnidadDeTrabajo>(sp => sp.GetRequiredService<AcueductoDbContext>());
 
         servicios.AddSingleton<IAlmacenamiento, AlmacenamientoDisco>();
+        servicios.AddSingleton<Aplicacion.Recaudo.IGeneradorPdfRecibo, GeneradorPdfReciboQuestPdf>();
 
         var identidad = servicios.AddIdentityCore<Usuario>(o =>
             {
