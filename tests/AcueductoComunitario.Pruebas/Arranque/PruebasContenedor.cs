@@ -50,15 +50,16 @@ public sealed class PruebasContenedor
     [Theory]
     [InlineData(false)] // Api y Web
     [InlineData(true)]  // Trabajos e instalador
-    public void El_contenedor_resuelve_el_DbContext_sin_ciclos(bool esProcesoSinHttp)
+    public async Task El_contenedor_resuelve_el_DbContext_sin_ciclos(bool esProcesoSinHttp)
     {
         using var proveedor = Contenedor(esProcesoSinHttp);
         using var ambito = proveedor.CreateScope();
 
         // Con el ciclo, esta línea no terminaba nunca: la guarda es el tiempo.
         var tarea = Task.Run(() => ambito.ServiceProvider.GetRequiredService<AcueductoDbContext>());
-        Assert.True(tarea.Wait(TimeSpan.FromSeconds(20)), "Resolver el DbContext no terminó: hay un ciclo en el contenedor.");
-        Assert.NotNull(tarea.Result);
+        var terminada = await Task.WhenAny(tarea, Task.Delay(TimeSpan.FromSeconds(20)));
+        Assert.True(terminada == tarea, "Resolver el DbContext no terminó: hay un ciclo en el contenedor.");
+        Assert.NotNull(await tarea);
     }
 
     [Theory]
