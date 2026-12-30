@@ -21,7 +21,9 @@ public static class EndpointsSesion
     {
         app.MapPost("/ingresar", IngresarAsync).AllowAnonymous();
         app.MapPost("/elegir-acueducto", ElegirAcueductoAsync).RequireAuthorization();
-        app.MapGet("/salir", SalirAsync);
+        // Con (Delegate) a propósito: un método que recibe solo HttpContext y devuelve Task encaja
+        // con la sobrecarga de RequestDelegate, que descarta el IResult, y el redirect nunca se escribía.
+        app.MapGet("/salir", (Delegate)SalirAsync);
         app.MapPost("/configuracion-inicial", ConfiguracionInicialAsync).AllowAnonymous();
         return app;
     }

@@ -10,6 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # gitleaks escanea el rango de commits del push y necesita el historial completo;
+          # con el clon superficial el padre del primer commit no existe y el paso falla.
+          fetch-depth: 0
 
       - uses: actions/setup-dotnet@v4
         with:

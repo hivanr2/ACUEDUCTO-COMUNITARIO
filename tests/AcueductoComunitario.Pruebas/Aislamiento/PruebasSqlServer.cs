@@ -23,7 +23,7 @@ public sealed class PruebasSqlServer : IAsyncLifetime
     {
         try
         {
-            _sql = new MsSqlBuilder().Build();
+            _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
             await _sql.StartAsync();
             _disponible = true;
         }
