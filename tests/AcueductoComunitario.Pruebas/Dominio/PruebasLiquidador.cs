@@ -171,13 +171,16 @@ public sealed class PruebasLiquidador
     }
 
     [Fact]
-    public void Una_tarifa_rige_solo_dentro_de_su_vigencia_y_estando_vigente()
+    public void Una_tarifa_rige_dentro_de_su_rango_tambien_cerrada_y_nunca_en_borrador()
     {
         var t = TarifaDePrueba();
         Assert.True(t.RigeEl(new DateOnly(2027, 6, 1)));
         Assert.False(t.RigeEl(new DateOnly(2026, 12, 31)));
         t.Cerrar(new DateOnly(2027, 6, 30));
         Assert.False(t.RigeEl(new DateOnly(2027, 7, 1)));
-        Assert.False(t.RigeEl(new DateOnly(2027, 6, 1)));  // cerrada no rige aunque la fecha caiga adentro
+        Assert.True(t.RigeEl(new DateOnly(2027, 6, 1)));   // cerrada sigue rigiendo las fechas que cubrió
+
+        var borrador = Tarifa.Crear(1, "Borrador", new DateOnly(2027, 1, 1));
+        Assert.False(borrador.RigeEl(new DateOnly(2027, 6, 1)));
     }
 }

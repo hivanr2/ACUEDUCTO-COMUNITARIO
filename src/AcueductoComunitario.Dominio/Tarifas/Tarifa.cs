@@ -43,8 +43,12 @@ public class Tarifa : EntidadDeAcueducto
     public List<TarifaRango> Rangos { get; set; } = [];
     public List<TarifaSubsidio> Subsidios { get; set; } = [];
 
+    /// <summary>
+    /// Si esta versión rige una fecha: la vigente, o una ya cerrada cuyo rango la cubra (facturar en enero el
+    /// periodo que terminó en diciembre usa la versión de diciembre). Un borrador no rige nunca.
+    /// </summary>
     public bool RigeEl(DateOnly fecha) =>
-        Estado == EstadoTarifa.Vigente && fecha >= VigenteDesde && (VigenteHasta is null || fecha <= VigenteHasta);
+        Estado != EstadoTarifa.Borrador && fecha >= VigenteDesde && (VigenteHasta is null || fecha <= VigenteHasta);
 
     public static Tarifa Crear(int acueductoId, string nombre, DateOnly vigenteDesde)
     {
