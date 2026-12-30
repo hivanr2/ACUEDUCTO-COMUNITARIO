@@ -1,0 +1,10 @@
+@* Una cifra con su título, para el resumen del periodo. *@
+<MudPaper Outlined="true" Class="pa-2" Style="min-width:120px">
+    <MudText Typo="Typo.caption">@Titulo</MudText>
+    <MudText Typo="Typo.h6">@Valor</MudText>
+</MudPaper>
+
+@code {
+    [Parameter] public string Titulo { get; set; } = string.Empty;
+    [Parameter] public string Valor { get; set; } = string.Empty;
+}

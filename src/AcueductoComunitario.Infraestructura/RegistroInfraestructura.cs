@@ -60,6 +60,7 @@ public static class RegistroInfraestructura
         servicios.AddSingleton<HojasClosedXml>();
         servicios.AddSingleton<Aplicacion.Lecturas.ILectorDeHojas>(sp => sp.GetRequiredService<HojasClosedXml>());
         servicios.AddSingleton<Aplicacion.Lecturas.IEscritorDeHojas>(sp => sp.GetRequiredService<HojasClosedXml>());
+        servicios.AddSingleton<Aplicacion.Facturacion.IGeneradorPdfFactura, Facturacion.GeneradorPdfFacturaQuestPdf>();
 
         var identidad = servicios.AddIdentityCore<Usuario>(o =>
             {

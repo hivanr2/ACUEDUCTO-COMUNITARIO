@@ -1,0 +1,409 @@
+@page "/facturacion"
+@using System.Globalization
+@using AcueductoComunitario.Aplicacion.Facturacion
+@using AcueductoComunitario.Dominio.Ciclo
+@using AcueductoComunitario.Dominio.Facturacion
+@using Microsoft.EntityFrameworkCore
+
+<PageTitle>Facturación · Acueducto Comunitario</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Facturación</MudText>
+
+<MudPaper Class="pa-4 mb-4">
+    <MudGrid Justify="Justify.FlexStart">
+        <MudItem xs="12" md="4">
+            <MudSelect T="int?" Value="_periodoId" ValueChanged="CambiarPeriodo" Label="Periodo (planilla)" Dense="true">
+                @foreach (var p in _periodos)
+                {
+                    <MudSelectItem T="int?" Value="@p.Id">@p.Nombre · @p.Inicio.ToString("dd/MM/yyyy") a @p.Fin.ToString("dd/MM/yyyy") · @p.Estado</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" md="8">
+            @if (_resumen is not null)
+            {
+                <MudStack Row="true" Spacing="4" Wrap="Wrap.Wrap">
+                    <Cifra Titulo="Predios activos" Valor="@_resumen.PrediosActivos.ToString()" />
+                    <Cifra Titulo="Con lectura" Valor="@_resumen.PrediosConConsumo.ToString()" />
+                    <Cifra Titulo="Facturas emitidas" Valor="@_resumen.FacturasEmitidas.ToString()" />
+                    <Cifra Titulo="Total facturado" Valor="@Dinero(_resumen.TotalFacturado)" />
+                    <Cifra Titulo="Saldo pendiente" Valor="@Dinero(_resumen.SaldoPendiente)" />
+                </MudStack>
+            }
+        </MudItem>
+    </MudGrid>
+    <MudStack Row="true" Class="mt-3" Spacing="2" AlignItems="AlignItems.Center">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Receipt"
+                   Disabled="@(_periodoId is null || _facturando || _resumen?.Estado == "Cerrado")" OnClick="ConfirmarFacturar">
+            @(_resumen?.FacturasEmitidas > 0 ? "Facturar los predios que faltan" : "Facturar periodo")
+        </MudButton>
+        @if (_facturando)
+        {
+            <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+            <MudText Typo="Typo.body2">Emitiendo facturas…</MudText>
+        }
+        @if (_resumen is not null && _resumen.PrediosConConsumo < _resumen.PrediosActivos && _resumen.Estado != "Facturado")
+        {
+            <MudText Typo="Typo.body2" Color="Color.Warning">
+                @(_resumen.PrediosActivos - _resumen.PrediosConConsumo) predios sin lectura: se facturarán con 0 m³ (solo cargo fijo).
+            </MudText>
+        }
+    </MudStack>
+</MudPaper>
+
+@if (_informe is not null)
+{
+    <MudAlert Severity="@(_informe.Exito ? Severity.Success : Severity.Error)" Class="mb-4" ShowCloseIcon="true" CloseIconClicked="() => _informe = null">
+        @if (_informe.Exito)
+        {
+            <MudText>
+                Se emitieron <b>@_informe.FacturasEmitidas</b> facturas
+                @if (_informe.PrimerNumero is not null)
+                {
+                    <span>(N.° @_informe.PrimerNumero a @_informe.UltimoNumero)</span>
+                }
+                por <b>@Dinero(_informe.TotalFacturado)</b>.
+                @if (_informe.PrediosYaFacturados > 0)
+                {
+                    <span>@_informe.PrediosYaFacturados predios ya tenían factura.</span>
+                }
+                @if (_informe.PrediosSinConsumo > 0)
+                {
+                    <span>@_informe.PrediosSinConsumo se facturaron sin lectura (0 m³).</span>
+                }
+            </MudText>
+            @if (_informe.PrediosSaltados.Count > 0)
+            {
+                <MudText Class="mt-2"><b>No se pudieron facturar:</b></MudText>
+                <ul>
+                    @foreach (var s in _informe.PrediosSaltados)
+                    {
+                        <li>@s</li>
+                    }
+                </ul>
+            }
+        }
+        else
+        {
+            @_informe.Error
+        }
+    </MudAlert>
+}
+
+<MudPaper Class="pa-4">
+    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-2">
+        <MudTextField @bind-Value="_texto" Label="Buscar (número, predio, suscriptor, dirección)" Immediate="true"
+                      Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.Search" OnKeyUp="BuscarSiEnter" Class="flex-grow-1" />
+        <MudSelect T="EstadoFactura?" @bind-Value="_estado" Label="Estado" Dense="true" Style="min-width:180px">
+            <MudSelectItem T="EstadoFactura?" Value="null">Todos</MudSelectItem>
+            @foreach (var e in Enum.GetValues<EstadoFactura>())
+            {
+                <MudSelectItem T="EstadoFactura?" Value="@e">@Estado(e.ToString())</MudSelectItem>
+            }
+        </MudSelect>
+        <MudButton Variant="Variant.Outlined" OnClick="() => CargarFacturasAsync(1)">Buscar</MudButton>
+    </MudStack>
+
+    @if (_facturas is null)
+    {
+        <MudProgressLinear Indeterminate="true" />
+    }
+    else if (_facturas.Total == 0)
+    {
+        <MudText Typo="Typo.body2">No hay facturas con esos criterios.</MudText>
+    }
+    else
+    {
+        <MudTable Items="_facturas.Filas" Dense="true" Hover="true" Breakpoint="Breakpoint.Sm">
+            <HeaderContent>
+                <MudTh>N.°</MudTh>
+                <MudTh>Periodo</MudTh>
+                <MudTh>Predio</MudTh>
+                <MudTh>Suscriptor</MudTh>
+                <MudTh>Vence</MudTh>
+                <MudTh Style="text-align:right">m³</MudTh>
+                <MudTh Style="text-align:right">Total</MudTh>
+                <MudTh Style="text-align:right">Saldo</MudTh>
+                <MudTh>Estado</MudTh>
+                <MudTh></MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>@context.Numero</MudTd>
+                <MudTd>@context.Periodo</MudTd>
+                <MudTd>@context.PredioCodigo</MudTd>
+                <MudTd>
+                    @context.SuscriptorNombre
+                    @if (context.SinAutorizacionDatos)
+                    {
+                        <MudTooltip Text="Sin autorización de datos personales (Ley 1581)">
+                            <MudIcon Icon="@Icons.Material.Filled.PrivacyTip" Size="Size.Small" Color="Color.Warning" />
+                        </MudTooltip>
+                    }
+                </MudTd>
+                <MudTd>@context.Vencimiento.ToString("dd/MM/yyyy")</MudTd>
+                <MudTd Style="text-align:right">@context.ConsumoM3.ToString("0.###")</MudTd>
+                <MudTd Style="text-align:right">@Dinero(context.Total)</MudTd>
+                <MudTd Style="text-align:right">@Dinero(context.Saldo)</MudTd>
+                <MudTd><MudChip T="string" Size="Size.Small" Color="@ColorDe(context.Estado)">@Estado(context.Estado)</MudChip></MudTd>
+                <MudTd>
+                    <MudIconButton Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" title="Ver detalle" OnClick="() => VerDetalleAsync(context.Id)" />
+                    <MudIconButton Icon="@Icons.Material.Filled.PictureAsPdf" Size="Size.Small" title="PDF" Href="@($"/facturas/{context.Id}/pdf")" Target="_blank" />
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+        <MudStack Row="true" Justify="Justify.FlexEnd" AlignItems="AlignItems.Center" Class="mt-2">
+            <MudText Typo="Typo.body2">@_facturas.Total facturas</MudText>
+            <MudPagination Count="@((int)Math.Ceiling(_facturas.Total / (double)TamanoPagina))" Selected="_pagina" SelectedChanged="CargarFacturasAsync" />
+        </MudStack>
+    }
+</MudPaper>
+
+<MudDialog @bind-Visible="_verDetalle" Options="new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true }">
+    <TitleContent>
+        <MudText Typo="Typo.h6">Factura N.° @_detalle?.Numero · @_detalle?.Periodo</MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (_detalle is not null)
+        {
+            <MudGrid>
+                <MudItem xs="12" md="6">
+                    <MudText><b>@_detalle.SuscriptorNombre</b></MudText>
+                    <MudText>Predio @_detalle.PredioCodigo · Estrato @_detalle.Estrato</MudText>
+                    <MudText>@_detalle.Direccion</MudText>
+                </MudItem>
+                <MudItem xs="12" md="6">
+                    <MudText>Emitida: @_detalle.EmisionUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</MudText>
+                    <MudText>Pago oportuno: @_detalle.Vencimiento.ToString("dd/MM/yyyy") · Suspensión: @_detalle.Suspension.ToString("dd/MM/yyyy")</MudText>
+                    <MudText>Lectura @_detalle.LecturaAnterior.ToString("0.###") → @_detalle.LecturaActual.ToString("0.###") · Consumo @_detalle.ConsumoM3.ToString("0.###") m³</MudText>
+                </MudItem>
+            </MudGrid>
+            <MudSimpleTable Dense="true" Class="mt-3">
+                <thead>
+                    <tr><th>Concepto</th><th style="text-align:right">Cantidad</th><th style="text-align:right">Valor unitario</th><th style="text-align:right">Valor</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var d in _detalle.Detalles)
+                    {
+                        <tr>
+                            <td>@d.ConceptoNombre</td>
+                            <td style="text-align:right">@d.Cantidad.ToString("0.###")</td>
+                            <td style="text-align:right">@Dinero(d.ValorUnitario)</td>
+                            <td style="text-align:right">@Dinero(d.Valor)</td>
+                        </tr>
+                    }
+                    <tr><td colspan="3" style="text-align:right"><b>Total</b></td><td style="text-align:right"><b>@Dinero(_detalle.Total)</b></td></tr>
+                    <tr><td colspan="3" style="text-align:right">Saldo</td><td style="text-align:right">@Dinero(_detalle.Saldo)</td></tr>
+                </tbody>
+            </MudSimpleTable>
+
+            @if (_detalle.Notas.Count > 0)
+            {
+                <MudText Typo="Typo.subtitle2" Class="mt-3">Notas de ajuste</MudText>
+                <MudSimpleTable Dense="true">
+                    <tbody>
+                        @foreach (var n in _detalle.Notas)
+                        {
+                            <tr><td>@n.FechaUtc.ToLocalTime().ToString("dd/MM/yyyy")</td><td>@n.Motivo</td><td>@n.UsuarioId</td><td style="text-align:right">@Dinero(n.Valor)</td></tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            }
+            @if (_detalle.Pagos.Count > 0)
+            {
+                <MudText Typo="Typo.subtitle2" Class="mt-3">Pagos aplicados</MudText>
+                <MudSimpleTable Dense="true">
+                    <tbody>
+                        @foreach (var p in _detalle.Pagos)
+                        {
+                            <tr><td>@p.FechaUtc.ToLocalTime().ToString("dd/MM/yyyy")</td><td>Pago @p.PagoId</td><td style="text-align:right">@Dinero(p.Valor)</td></tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            }
+
+            @if (_detalle.Estado != "Anulada")
+            {
+                <MudPaper Outlined="true" Class="pa-3 mt-4">
+                    <MudText Typo="Typo.subtitle2">Nota de ajuste</MudText>
+                    <MudText Typo="Typo.caption">Valor negativo descuenta (se cobró de más); positivo cobra más. La factura emitida no cambia: cambia su saldo.</MudText>
+                    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.End" Class="mt-2">
+                        <MudTextField @bind-Value="_notaMotivo" Label="Motivo" Class="flex-grow-1" />
+                        <MudNumericField T="decimal" @bind-Value="_notaValor" Label="Valor" Format="N2" Style="max-width:160px" />
+                        <MudButton Variant="Variant.Filled" Color="Color.Secondary" OnClick="EmitirNotaAsync">Emitir nota</MudButton>
+                    </MudStack>
+                </MudPaper>
+            }
+        }
+    </DialogContent>
+    <DialogActions>
+        @if (_detalle is not null)
+        {
+            <MudButton Href="@($"/facturas/{_detalle.Id}/pdf")" Target="_blank" StartIcon="@Icons.Material.Filled.PictureAsPdf">PDF</MudButton>
+            @if (_detalle.Estado == "Emitida" && _detalle.Saldo == _detalle.Total)
+            {
+                <MudButton Color="Color.Error" OnClick="AnularAsync">Anular</MudButton>
+            }
+        }
+        <MudButton OnClick="() => _verDetalle = false">Cerrar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+<MudDialog @bind-Visible="_confirmar" Options="new DialogOptions { CloseButton = true }">
+    <TitleContent><MudText Typo="Typo.h6">Facturar el periodo</MudText></TitleContent>
+    <DialogContent>
+        <MudText>
+            Se emitirá una factura inmutable por cada predio activo que todavía no tenga factura en este periodo,
+            con la tarifa vigente al fin del periodo y numeración consecutiva. Corregir después es emitir una nota de ajuste.
+        </MudText>
+        <MudText Class="mt-2">¿Desea continuar?</MudText>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => _confirmar = false">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="FacturarAsync">Facturar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+<MudDialog @bind-Visible="_confirmarAnular" Options="new DialogOptions { CloseButton = true }">
+    <TitleContent><MudText Typo="Typo.h6">Anular la factura</MudText></TitleContent>
+    <DialogContent>
+        <MudTextField @bind-Value="_motivoAnulacion" Label="Motivo" Required="true" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => _confirmarAnular = false">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="ConfirmarAnularAsync">Anular</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private const int TamanoPagina = 50;
+    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+
+    [Inject] private IMediador Mediador { get; set; } = default!;
+    [Inject] private IUnidadDeTrabajo Udt { get; set; } = default!;
+    [Inject] private ISnackbar Snackbar { get; set; } = default!;
+
+    private List<Periodo> _periodos = [];
+    private int? _periodoId;
+    private ResumenFacturacionPeriodoDto? _resumen;
+    private InformeFacturacionDto? _informe;
+    private bool _facturando;
+    private bool _confirmar;
+
+    private ListaFacturasDto? _facturas;
+    private int _pagina = 1;
+    private string? _texto;
+    private EstadoFactura? _estado;
+
+    private bool _verDetalle;
+    private FacturaDto? _detalle;
+    private string _notaMotivo = string.Empty;
+    private decimal _notaValor;
+    private bool _confirmarAnular;
+    private string _motivoAnulacion = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _periodos = await Udt.Periodos.OrderByDescending(p => p.Numero).Take(36).ToListAsync();
+        var actual = _periodos.FirstOrDefault(p => p.Estado != EstadoPeriodo.Cerrado) ?? _periodos.FirstOrDefault();
+        await CambiarPeriodo(actual?.Id);
+    }
+
+    private async Task CambiarPeriodo(int? periodoId)
+    {
+        _periodoId = periodoId;
+        _informe = null;
+        _resumen = periodoId is int id ? await Mediador.ConsultarAsync(new ResumenFacturacionPeriodo(id)) : null;
+        await CargarFacturasAsync(1);
+    }
+
+    private async Task CargarFacturasAsync(int pagina)
+    {
+        _pagina = pagina;
+        _facturas = await Mediador.ConsultarAsync(new ListarFacturas(_periodoId, null, _estado, _texto, pagina, TamanoPagina));
+    }
+
+    private Task BuscarSiEnter(KeyboardEventArgs e) => e.Key == "Enter" ? CargarFacturasAsync(1) : Task.CompletedTask;
+
+    private void ConfirmarFacturar() => _confirmar = true;
+
+    private async Task FacturarAsync()
+    {
+        _confirmar = false;
+        if (_periodoId is not int id) return;
+        _facturando = true;
+        try
+        {
+            _informe = await Mediador.EnviarAsync(new FacturarPeriodo(id));
+            if (_informe.Exito) Snackbar.Add($"{_informe.FacturasEmitidas} facturas emitidas.", Severity.Success);
+            else Snackbar.Add(_informe.Error!, Severity.Error);
+        }
+        finally
+        {
+            _facturando = false;
+        }
+        _periodos = await Udt.Periodos.OrderByDescending(p => p.Numero).Take(36).ToListAsync();
+        _resumen = await Mediador.ConsultarAsync(new ResumenFacturacionPeriodo(id));
+        await CargarFacturasAsync(1);
+    }
+
+    private async Task VerDetalleAsync(int facturaId)
+    {
+        _detalle = await Mediador.ConsultarAsync(new ObtenerFactura(facturaId));
+        _notaMotivo = string.Empty;
+        _notaValor = 0;
+        _verDetalle = _detalle is not null;
+    }
+
+    private async Task EmitirNotaAsync()
+    {
+        if (_detalle is null) return;
+        var r = await Mediador.EnviarAsync(new EmitirNotaAjuste(_detalle.Id, _notaMotivo, _notaValor));
+        if (r.Exito)
+        {
+            Snackbar.Add("Nota de ajuste emitida.", Severity.Success);
+            await VerDetalleAsync(_detalle.Id);
+            await CargarFacturasAsync(_pagina);
+        }
+        else Snackbar.Add(r.Mensaje!, Severity.Error);
+    }
+
+    private void AnularAsync()
+    {
+        _motivoAnulacion = string.Empty;
+        _confirmarAnular = true;
+    }
+
+    private async Task ConfirmarAnularAsync()
+    {
+        if (_detalle is null) return;
+        var r = await Mediador.EnviarAsync(new AnularFactura(_detalle.Id, _motivoAnulacion));
+        _confirmarAnular = false;
+        if (r.Exito)
+        {
+            Snackbar.Add("Factura anulada.", Severity.Warning);
+            _verDetalle = false;
+            await CargarFacturasAsync(_pagina);
+            if (_periodoId is int id) _resumen = await Mediador.ConsultarAsync(new ResumenFacturacionPeriodo(id));
+        }
+        else Snackbar.Add(r.Mensaje!, Severity.Error);
+    }
+
+    private static string Dinero(decimal v) => v.ToString("C0", Co);
+
+    private static string Estado(string estado) => estado switch
+    {
+        "Emitida" => "Emitida",
+        "PagadaParcial" => "Pago parcial",
+        "Pagada" => "Pagada",
+        "Anulada" => "Anulada",
+        _ => estado
+    };
+
+    private static Color ColorDe(string estado) => estado switch
+    {
+        "Pagada" => Color.Success,
+        "PagadaParcial" => Color.Info,
+        "Anulada" => Color.Error,
+        _ => Color.Default
+    };
+}

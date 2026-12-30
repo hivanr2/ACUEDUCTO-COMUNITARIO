@@ -61,6 +61,7 @@ app.MapStaticAssets();
 
 app.MapSesion();
 app.MapLecturas();
+app.MapFacturas();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 
 app.Run();
