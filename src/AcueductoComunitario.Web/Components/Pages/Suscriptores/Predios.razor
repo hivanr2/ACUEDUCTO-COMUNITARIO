@@ -1,0 +1,445 @@
+@page "/predios"
+@using AcueductoComunitario.Aplicacion.Suscriptores
+@using AcueductoComunitario.Dominio.ProteccionDatos
+@using AcueductoComunitario.Dominio.Suscriptores
+@inject IMediador Mediador
+@inject ISnackbar Snackbar
+
+<PageTitle>Predios · Acueducto Comunitario</PageTitle>
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-4">
+    <MudText Typo="Typo.h4">Predios</MudText>
+    <MudSpacer />
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.AddHome" OnClick="Nuevo">Nuevo predio</MudButton>
+</MudStack>
+
+@if (_form is not null)
+{
+    <MudPaper Class="pa-4 mb-4">
+        <MudText Typo="Typo.h6" GutterBottom="true">@(_form.Id == 0 ? "Nuevo predio" : $"Editar predio {_form.Codigo}")</MudText>
+        <MudGrid>
+            <MudItem xs="12" md="2"><MudTextField @bind-Value="_form.Codigo" Label="Código" Required="true" MaxLength="30" /></MudItem>
+            <MudItem xs="12" md="5">
+                <MudAutocomplete T="SuscriptorDto" @bind-Value="_form.Suscriptor" Label="Suscriptor" SearchFunc="BuscarSuscriptoresAsync"
+                                 ToStringFunc="@(s => s is null ? string.Empty : $"{s.Nombre} · {s.NumeroDocumento}")"
+                                 MinCharacters="2" ResetValueOnEmptyText="true" CoerceText="false" Required="true" />
+            </MudItem>
+            <MudItem xs="12" md="5"><MudTextField @bind-Value="_form.Direccion" Label="Dirección" Required="true" MaxLength="200" /></MudItem>
+            <MudItem xs="12" md="3">
+                <MudAutocomplete T="string" @bind-Value="_form.Sector" Label="Sector o vereda" SearchFunc="BuscarSectoresAsync" CoerceValue="true" MaxLength="100" />
+            </MudItem>
+            <MudItem xs="12" md="3">
+                <MudSelect T="CategoriaUso" @bind-Value="_form.CategoriaUso" Label="Categoría de uso">
+                    <MudSelectItem Value="CategoriaUso.Residencial">Residencial</MudSelectItem>
+                    <MudSelectItem Value="CategoriaUso.Comercial">Comercial</MudSelectItem>
+                    <MudSelectItem Value="CategoriaUso.Oficial">Oficial</MudSelectItem>
+                    <MudSelectItem Value="CategoriaUso.Industrial">Industrial</MudSelectItem>
+                    <MudSelectItem Value="CategoriaUso.Especial">Especial</MudSelectItem>
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" md="2"><MudNumericField T="int" @bind-Value="_form.Estrato" Label="Estrato" Min="0" Max="6" /></MudItem>
+            <MudItem xs="12" md="2"><MudNumericField T="decimal?" @bind-Value="_form.Latitud" Label="Latitud" Format="0.######" /></MudItem>
+            <MudItem xs="12" md="2"><MudNumericField T="decimal?" @bind-Value="_form.Longitud" Label="Longitud" Format="0.######" /></MudItem>
+            <MudItem xs="12" md="4">
+                <MudSelect T="int?" @bind-Value="_form.RutaId" Label="Ruta de lectura" Clearable="true">
+                    @foreach (var r in _rutas)
+                    {
+                        <MudSelectItem T="int?" Value="@r.Id">@r.Nombre</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" md="2"><MudNumericField T="int" @bind-Value="_form.OrdenEnRuta" Label="Orden en la ruta" Min="0" HelperText="0 = al final" /></MudItem>
+        </MudGrid>
+        <MudStack Row="true" Class="mt-3">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Guardar" Disabled="_guardando">Guardar</MudButton>
+            <MudButton Variant="Variant.Text" OnClick="() => _form = null">Cancelar</MudButton>
+        </MudStack>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-3">@_error</MudAlert>
+        }
+    </MudPaper>
+}
+
+<MudPaper Class="pa-4">
+    <MudGrid AlignItems="AlignItems.Center" Class="mb-2">
+        <MudItem xs="12" md="5">
+            <MudTextField @bind-Value="_texto" Label="Buscar por código, dirección o suscriptor" Immediate="true" DebounceInterval="400"
+                          OnDebounceIntervalElapsed="Recargar" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Clearable="true" />
+        </MudItem>
+        <MudItem xs="12" md="3">
+            <MudSelect T="int?" @bind-Value="_filtroRuta" Label="Ruta" Clearable="true" @bind-Value:after="Recargar">
+                @foreach (var r in _rutas)
+                {
+                    <MudSelectItem T="int?" Value="@r.Id">@r.Nombre</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" md="2">
+            <MudSelect T="EstadoPredio?" @bind-Value="_filtroEstado" Label="Estado" Clearable="true" @bind-Value:after="Recargar">
+                <MudSelectItem T="EstadoPredio?" Value="EstadoPredio.Activo">Activo</MudSelectItem>
+                <MudSelectItem T="EstadoPredio?" Value="EstadoPredio.Suspendido">Suspendido</MudSelectItem>
+                <MudSelectItem T="EstadoPredio?" Value="EstadoPredio.Retirado">Retirado</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" md="2">
+            <MudSelect T="string" @bind-Value="_filtroSector" Label="Sector" Clearable="true" @bind-Value:after="Recargar">
+                @foreach (var s in _sectores)
+                {
+                    <MudSelectItem T="string" Value="@s">@s</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+    </MudGrid>
+
+    <MudTable @ref="_tabla" T="PredioListaDto" ServerData="CargarPaginaAsync" Dense="true" Hover="true" Striped="true"
+              OnRowClick="AbrirDetalle" RowClass="cursor-pointer">
+        <HeaderContent>
+            <MudTh>Código</MudTh>
+            <MudTh>Dirección</MudTh>
+            <MudTh>Sector</MudTh>
+            <MudTh>Suscriptor</MudTh>
+            <MudTh>Uso / estrato</MudTh>
+            <MudTh>Ruta</MudTh>
+            <MudTh>Medidor</MudTh>
+            <MudTh>Estado</MudTh>
+            <MudTh></MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Código">@context.Codigo</MudTd>
+            <MudTd DataLabel="Dirección">@context.Direccion</MudTd>
+            <MudTd DataLabel="Sector">@context.Sector</MudTd>
+            <MudTd DataLabel="Suscriptor">@context.SuscriptorNombre</MudTd>
+            <MudTd DataLabel="Uso / estrato">@context.CategoriaUso @(context.Estrato > 0 ? $"· E{context.Estrato}" : "")</MudTd>
+            <MudTd DataLabel="Ruta">@(context.RutaNombre is null ? "—" : $"{context.RutaNombre} #{context.OrdenEnRuta}")</MudTd>
+            <MudTd DataLabel="Medidor">@(context.MedidorSerial ?? "sin medidor")</MudTd>
+            <MudTd DataLabel="Estado">
+                <MudChip T="string" Size="Size.Small" Color="@ColorEstado(context.Estado)">@context.Estado</MudChip>
+                @if (!context.TieneAutorizacionDatos)
+                {
+                    <MudTooltip Text="Sin autorización de datos (Ley 1581): la factura saldrá con aviso">
+                        <MudIcon Icon="@Icons.Material.Filled.PrivacyTip" Color="Color.Warning" Size="Size.Small" />
+                    </MudTooltip>
+                }
+            </MudTd>
+            <MudTd>
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" title="Editar" OnClick="() => Editar(context)" />
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent><MudText>No hay predios que coincidan.</MudText></NoRecordsContent>
+        <PagerContent><MudTablePager RowsPerPageString="Por página" InfoFormat="{first_item}-{last_item} de {all_items}" /></PagerContent>
+    </MudTable>
+</MudPaper>
+
+@if (_detalle is not null)
+{
+    <MudPaper Class="pa-4 mt-4">
+        <MudStack Row="true" AlignItems="AlignItems.Center">
+            <MudText Typo="Typo.h6">Predio @_detalle.Codigo · @_detalle.Direccion</MudText>
+            <MudChip T="string" Size="Size.Small" Color="@ColorEstado(_detalle.Estado)">@_detalle.Estado</MudChip>
+            <MudSpacer />
+            @if (_detalle.Estado != "Activo")
+            {
+                <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="() => CambiarEstado(EstadoPredio.Activo)">Activar</MudButton>
+            }
+            @if (_detalle.Estado != "Suspendido" && _detalle.Estado != "Retirado")
+            {
+                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning" OnClick="() => CambiarEstado(EstadoPredio.Suspendido)">Suspender</MudButton>
+            }
+            @if (_detalle.Estado != "Retirado")
+            {
+                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" OnClick="() => CambiarEstado(EstadoPredio.Retirado)">Retirar</MudButton>
+            }
+            <MudIconButton Icon="@Icons.Material.Filled.Close" OnClick="() => _detalle = null" />
+        </MudStack>
+        <MudText Typo="Typo.body2" Class="mb-3">
+            Suscriptor: <b>@_detalle.Suscriptor.Nombre</b> (@_detalle.Suscriptor.NumeroDocumento) · @_detalle.CategoriaUso @(_detalle.Estrato > 0 ? $"estrato {_detalle.Estrato}" : "")
+            @(_detalle.Sector is null ? "" : $" · {_detalle.Sector}") @(_detalle.RutaNombre is null ? "" : $" · ruta {_detalle.RutaNombre} #{_detalle.OrdenEnRuta}")
+        </MudText>
+
+        <MudGrid>
+            <MudItem xs="12" md="6">
+                <MudText Typo="Typo.subtitle1" GutterBottom="true">Medidor</MudText>
+                @if (_detalle.MedidorActivo is { } activo)
+                {
+                    <MudText>Instalado: <b>@activo.Serial</b> @activo.Marca desde @activo.Desde.ToString("dd/MM/yyyy")</MudText>
+                    <MudStack Row="true" AlignItems="AlignItems.End" Class="mt-2">
+                        <MudDatePicker @bind-Date="_fechaMovimiento" Label="Fecha" />
+                        <MudNumericField T="decimal?" @bind-Value="_lecturaFinal" Label="Lectura final (m³)" Format="0.###" Min="0" />
+                        <MudTextField @bind-Value="_acta" Label="Acta" MaxLength="200" />
+                    </MudStack>
+                    <MudStack Row="true" Class="mt-2">
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" OnClick="RetirarMedidor">Retirar medidor</MudButton>
+                        <MudText Typo="Typo.caption" Class="align-self-center">Para cambiarlo por otro, elija el nuevo abajo: el actual se retira con esa lectura final.</MudText>
+                    </MudStack>
+                }
+                else
+                {
+                    <MudText Color="Color.Warning">Sin medidor instalado.</MudText>
+                    <MudStack Row="true" AlignItems="AlignItems.End" Class="mt-2">
+                        <MudDatePicker @bind-Date="_fechaMovimiento" Label="Fecha" />
+                        <MudTextField @bind-Value="_acta" Label="Acta" MaxLength="200" />
+                    </MudStack>
+                }
+                <MudStack Row="true" AlignItems="AlignItems.End" Class="mt-2">
+                    <MudAutocomplete T="MedidorDto" @bind-Value="_medidorNuevo" Label="@(_detalle.MedidorActivo is null ? "Instalar medidor" : "Cambiar por el medidor")"
+                                     SearchFunc="BuscarMedidoresLibresAsync" ToStringFunc="@(m => m is null ? string.Empty : $"{m.Serial} {m.Marca}")"
+                                     MinCharacters="1" ResetValueOnEmptyText="true" CoerceText="false" />
+                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="InstalarMedidor" Disabled="_medidorNuevo is null">Instalar</MudButton>
+                </MudStack>
+                @if (_errorDetalle is not null)
+                {
+                    <MudAlert Severity="Severity.Error" Class="mt-2">@_errorDetalle</MudAlert>
+                }
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudText Typo="Typo.subtitle1" GutterBottom="true">Historial de medidores</MudText>
+                @if (_detalle.HistorialMedidores.Count == 0)
+                {
+                    <MudText Typo="Typo.body2">Este predio nunca ha tenido medidor.</MudText>
+                }
+                else
+                {
+                    <MudTable Items="_detalle.HistorialMedidores" Dense="true">
+                        <HeaderContent>
+                            <MudTh>Serial</MudTh>
+                            <MudTh>Desde</MudTh>
+                            <MudTh>Hasta</MudTh>
+                            <MudTh>Lectura final</MudTh>
+                            <MudTh>Acta</MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd>@context.Serial @(context.Activo ? "(activo)" : "")</MudTd>
+                            <MudTd>@context.Desde.ToString("dd/MM/yyyy")</MudTd>
+                            <MudTd>@(context.Hasta?.ToString("dd/MM/yyyy") ?? "—")</MudTd>
+                            <MudTd>@(context.LecturaFinal?.ToString("0.###") ?? "—")</MudTd>
+                            <MudTd>@context.Acta</MudTd>
+                        </RowTemplate>
+                    </MudTable>
+                }
+            </MudItem>
+            <MudItem xs="12">
+                <MudText Typo="Typo.subtitle1" GutterBottom="true">Autorización de datos personales (Ley 1581)</MudText>
+                @if (_detalle.TieneAutorizacionDatos)
+                {
+                    <MudText Color="Color.Success">Registrada y vigente.</MudText>
+                }
+                else
+                {
+                    <MudStack Row="true" AlignItems="AlignItems.End">
+                        <MudSelect T="TipoAutorizacion" @bind-Value="_tipoAutorizacion" Label="Tipo">
+                            <MudSelectItem Value="TipoAutorizacion.Firmada">Firmada</MudSelectItem>
+                            <MudSelectItem Value="TipoAutorizacion.Verbal">Verbal con evidencia</MudSelectItem>
+                        </MudSelect>
+                        <MudDatePicker @bind-Date="_fechaAutorizacion" Label="Fecha" />
+                        <MudTextField @bind-Value="_evidencia" Label="Ruta de la evidencia (firma o audio)" MaxLength="500" />
+                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="RegistrarAutorizacion">Registrar</MudButton>
+                    </MudStack>
+                }
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+}
+
+@code {
+    private MudTable<PredioListaDto>? _tabla;
+    private string? _texto;
+    private int? _filtroRuta;
+    private EstadoPredio? _filtroEstado;
+    private string? _filtroSector;
+    private IReadOnlyList<RutaDto> _rutas = [];
+    private IReadOnlyList<string> _sectores = [];
+    private Formulario? _form;
+    private string? _error;
+    private bool _guardando;
+
+    private PredioDetalleDto? _detalle;
+    private string? _errorDetalle;
+    private DateTime? _fechaMovimiento = DateTime.Today;
+    private decimal? _lecturaFinal;
+    private string? _acta;
+    private MedidorDto? _medidorNuevo;
+    private TipoAutorizacion _tipoAutorizacion = TipoAutorizacion.Firmada;
+    private DateTime? _fechaAutorizacion = DateTime.Today;
+    private string? _evidencia;
+
+    private sealed class Formulario
+    {
+        public int Id;
+        public string Codigo = string.Empty;
+        public SuscriptorDto? Suscriptor;
+        public string Direccion = string.Empty;
+        public string? Sector;
+        public int Estrato = 1;
+        public CategoriaUso CategoriaUso = CategoriaUso.Residencial;
+        public decimal? Latitud;
+        public decimal? Longitud;
+        public int? RutaId;
+        public int OrdenEnRuta;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _rutas = await Mediador.ConsultarAsync(new ListarRutas());
+        _sectores = await Mediador.ConsultarAsync(new ListarSectores());
+    }
+
+    private async Task<TableData<PredioListaDto>> CargarPaginaAsync(TableState estado, CancellationToken ct)
+    {
+        var pagina = await Mediador.ConsultarAsync(new BuscarPredios(_texto, _filtroSector, _filtroRuta, _filtroEstado, estado.Page + 1, estado.PageSize), ct);
+        return new TableData<PredioListaDto> { Items = pagina.Elementos, TotalItems = pagina.Total };
+    }
+
+    private Task Recargar() => _tabla?.ReloadServerData() ?? Task.CompletedTask;
+
+    private async Task<IEnumerable<SuscriptorDto>> BuscarSuscriptoresAsync(string texto, CancellationToken ct) =>
+        (await Mediador.ConsultarAsync(new BuscarSuscriptores(texto, SoloActivos: true, 1, 20), ct)).Elementos;
+
+    private Task<IEnumerable<string>> BuscarSectoresAsync(string texto, CancellationToken ct) =>
+        Task.FromResult(_sectores.Where(s => string.IsNullOrEmpty(texto) || s.Contains(texto, StringComparison.OrdinalIgnoreCase)));
+
+    private async Task<IEnumerable<MedidorDto>> BuscarMedidoresLibresAsync(string texto, CancellationToken ct) =>
+        (await Mediador.ConsultarAsync(new BuscarMedidores(texto, SoloActivos: true, SoloLibres: true, 1, 20), ct)).Elementos;
+
+    private static Color ColorEstado(string estado) => estado switch
+    {
+        "Activo" => Color.Success,
+        "Suspendido" => Color.Warning,
+        _ => Color.Default
+    };
+
+    private void Nuevo()
+    {
+        _form = new Formulario();
+        _error = null;
+    }
+
+    private async Task Editar(PredioListaDto p)
+    {
+        var detalle = await Mediador.ConsultarAsync(new ObtenerPredio(p.Id));
+        if (detalle is null) return;
+        _form = new Formulario
+        {
+            Id = detalle.Id,
+            Codigo = detalle.Codigo,
+            Suscriptor = detalle.Suscriptor,
+            Direccion = detalle.Direccion,
+            Sector = detalle.Sector,
+            Estrato = detalle.Estrato,
+            CategoriaUso = Enum.TryParse<CategoriaUso>(detalle.CategoriaUso, out var c) ? c : CategoriaUso.Residencial,
+            Latitud = detalle.Latitud,
+            Longitud = detalle.Longitud,
+            RutaId = detalle.RutaId,
+            OrdenEnRuta = detalle.OrdenEnRuta
+        };
+        _error = null;
+    }
+
+    private async Task Guardar()
+    {
+        if (_form is null) return;
+        if (_form.Suscriptor is null)
+        {
+            _error = "Elija el suscriptor del predio.";
+            return;
+        }
+        _guardando = true;
+        _error = null;
+        try
+        {
+            var resultado = _form.Id == 0
+                ? await Mediador.EnviarAsync(new CrearPredio(_form.Codigo, _form.Suscriptor.Id, _form.Direccion, _form.Sector, _form.Estrato,
+                    _form.CategoriaUso, _form.Latitud, _form.Longitud, _form.RutaId, _form.OrdenEnRuta))
+                : await Mediador.EnviarAsync(new EditarPredio(_form.Id, _form.Codigo, _form.Suscriptor.Id, _form.Direccion, _form.Sector, _form.Estrato,
+                    _form.CategoriaUso, _form.Latitud, _form.Longitud, _form.RutaId, _form.OrdenEnRuta));
+            if (!resultado.Exito)
+            {
+                _error = resultado.Mensaje;
+                return;
+            }
+            Snackbar.Add(_form.Id == 0 ? "Predio creado." : "Predio actualizado.", Severity.Success);
+            var id = resultado.Id ?? _form.Id;
+            _form = null;
+            _sectores = await Mediador.ConsultarAsync(new ListarSectores());
+            await Recargar();
+            if (_detalle?.Id == id) await CargarDetalle(id);
+        }
+        finally { _guardando = false; }
+    }
+
+    private Task AbrirDetalle(TableRowClickEventArgs<PredioListaDto> e) => e.Item is null ? Task.CompletedTask : CargarDetalle(e.Item.Id);
+
+    private async Task CargarDetalle(int id)
+    {
+        _detalle = await Mediador.ConsultarAsync(new ObtenerPredio(id));
+        _errorDetalle = null;
+        _lecturaFinal = null;
+        _acta = null;
+        _medidorNuevo = null;
+        _fechaMovimiento = DateTime.Today;
+    }
+
+    private async Task CambiarEstado(EstadoPredio estado)
+    {
+        if (_detalle is null) return;
+        var resultado = await Mediador.EnviarAsync(new CambiarEstadoPredio(_detalle.Id, estado));
+        if (!resultado.Exito)
+        {
+            _errorDetalle = resultado.Mensaje;
+            return;
+        }
+        Snackbar.Add("Estado actualizado.", Severity.Success);
+        await CargarDetalle(_detalle.Id);
+        await Recargar();
+    }
+
+    private async Task InstalarMedidor()
+    {
+        if (_detalle is null || _medidorNuevo is null) return;
+        var fecha = DateOnly.FromDateTime(_fechaMovimiento ?? DateTime.Today);
+        var resultado = await Mediador.EnviarAsync(new InstalarMedidorEnPredio(_detalle.Id, _medidorNuevo.Id, fecha, _lecturaFinal, _acta));
+        if (!resultado.Exito)
+        {
+            _errorDetalle = resultado.Mensaje;
+            return;
+        }
+        Snackbar.Add("Medidor instalado.", Severity.Success);
+        await CargarDetalle(_detalle.Id);
+        await Recargar();
+    }
+
+    private async Task RetirarMedidor()
+    {
+        if (_detalle is null) return;
+        if (_lecturaFinal is not decimal lectura)
+        {
+            _errorDetalle = "Indique la lectura final del medidor que sale.";
+            return;
+        }
+        var fecha = DateOnly.FromDateTime(_fechaMovimiento ?? DateTime.Today);
+        var resultado = await Mediador.EnviarAsync(new RetirarMedidorDePredio(_detalle.Id, fecha, lectura, _acta));
+        if (!resultado.Exito)
+        {
+            _errorDetalle = resultado.Mensaje;
+            return;
+        }
+        Snackbar.Add("Medidor retirado.", Severity.Success);
+        await CargarDetalle(_detalle.Id);
+        await Recargar();
+    }
+
+    private async Task RegistrarAutorizacion()
+    {
+        if (_detalle is null) return;
+        var fecha = DateOnly.FromDateTime(_fechaAutorizacion ?? DateTime.Today);
+        var resultado = await Mediador.EnviarAsync(new RegistrarAutorizacionDePredio(_detalle.Id, _tipoAutorizacion, fecha, _evidencia));
+        if (!resultado.Exito)
+        {
+            _errorDetalle = resultado.Mensaje;
+            return;
+        }
+        Snackbar.Add("Autorización registrada.", Severity.Success);
+        await CargarDetalle(_detalle.Id);
+        await Recargar();
+    }
+}

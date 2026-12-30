@@ -1,0 +1,159 @@
+@page "/medidores"
+@using AcueductoComunitario.Aplicacion.Suscriptores
+@inject IMediador Mediador
+@inject ISnackbar Snackbar
+
+<PageTitle>Medidores · Acueducto Comunitario</PageTitle>
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-4">
+    <MudText Typo="Typo.h4">Medidores</MudText>
+    <MudSpacer />
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="Nuevo">Nuevo medidor</MudButton>
+</MudStack>
+
+@if (_form is not null)
+{
+    <MudPaper Class="pa-4 mb-4">
+        <MudText Typo="Typo.h6" GutterBottom="true">@(_form.Id == 0 ? "Nuevo medidor" : $"Editar medidor {_form.Serial}")</MudText>
+        <MudGrid>
+            <MudItem xs="12" md="3"><MudTextField @bind-Value="_form.Serial" Label="Serial" Required="true" MaxLength="50" /></MudItem>
+            <MudItem xs="12" md="3"><MudTextField @bind-Value="_form.Marca" Label="Marca" MaxLength="60" /></MudItem>
+            <MudItem xs="12" md="2"><MudTextField @bind-Value="_form.Diametro" Label="Diámetro" MaxLength="20" HelperText="1/2, 3/4, 1 pulgada" /></MudItem>
+            <MudItem xs="12" md="2"><MudDatePicker @bind-Date="_form.FechaInstalacion" Label="Fecha de instalación" Clearable="true" /></MudItem>
+            <MudItem xs="12" md="2"><MudNumericField T="decimal" @bind-Value="_form.LecturaInicial" Label="Lectura inicial (m³)" Min="0" Format="0.###" /></MudItem>
+            @if (_form.Id != 0)
+            {
+                <MudItem xs="12" md="2"><MudSwitch T="bool" @bind-Value="_form.Activo" Label="Activo" Color="Color.Primary" /></MudItem>
+            }
+        </MudGrid>
+        <MudStack Row="true" Class="mt-3">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Guardar" Disabled="_guardando">Guardar</MudButton>
+            <MudButton Variant="Variant.Text" OnClick="() => _form = null">Cancelar</MudButton>
+        </MudStack>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-3">@_error</MudAlert>
+        }
+    </MudPaper>
+}
+
+<MudPaper Class="pa-4">
+    <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-2">
+        <MudTextField @bind-Value="_texto" Label="Buscar por serial o marca" Immediate="true" DebounceInterval="400"
+                      OnDebounceIntervalElapsed="Recargar" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Clearable="true" />
+        <MudSwitch T="bool" @bind-Value="_soloActivos" Label="Solo activos" Color="Color.Primary" @bind-Value:after="Recargar" />
+        <MudSwitch T="bool" @bind-Value="_soloLibres" Label="Solo sin instalar" Color="Color.Primary" @bind-Value:after="Recargar" />
+    </MudStack>
+
+    <MudTable @ref="_tabla" T="MedidorDto" ServerData="CargarPaginaAsync" Dense="true" Hover="true" Striped="true">
+        <HeaderContent>
+            <MudTh>Serial</MudTh>
+            <MudTh>Marca</MudTh>
+            <MudTh>Diámetro</MudTh>
+            <MudTh>Instalación</MudTh>
+            <MudTh>Lectura inicial</MudTh>
+            <MudTh>Predio</MudTh>
+            <MudTh>Estado</MudTh>
+            <MudTh></MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Serial">@context.Serial</MudTd>
+            <MudTd DataLabel="Marca">@context.Marca</MudTd>
+            <MudTd DataLabel="Diámetro">@context.Diametro</MudTd>
+            <MudTd DataLabel="Instalación">@(context.FechaInstalacion?.ToString("dd/MM/yyyy") ?? "—")</MudTd>
+            <MudTd DataLabel="Lectura inicial">@context.LecturaInicial.ToString("0.###")</MudTd>
+            <MudTd DataLabel="Predio">
+                @if (context.PredioCodigo is null)
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">sin instalar</MudText>
+                }
+                else
+                {
+                    <MudLink Href="/predios">@context.PredioCodigo</MudLink>
+                }
+            </MudTd>
+            <MudTd DataLabel="Estado">
+                <MudChip T="string" Size="Size.Small" Color="@(context.Activo ? Color.Success : Color.Default)">@(context.Activo ? "Activo" : "Inactivo")</MudChip>
+            </MudTd>
+            <MudTd>
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" title="Editar" OnClick="() => Editar(context)" />
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent><MudText>No hay medidores que coincidan.</MudText></NoRecordsContent>
+        <PagerContent><MudTablePager RowsPerPageString="Por página" InfoFormat="{first_item}-{last_item} de {all_items}" /></PagerContent>
+    </MudTable>
+    <MudText Typo="Typo.caption" Class="mt-2">Los medidores se instalan y se retiran desde la ficha del predio.</MudText>
+</MudPaper>
+
+@code {
+    private MudTable<MedidorDto>? _tabla;
+    private string? _texto;
+    private bool _soloActivos = true;
+    private bool _soloLibres;
+    private Formulario? _form;
+    private string? _error;
+    private bool _guardando;
+
+    private sealed class Formulario
+    {
+        public int Id;
+        public string Serial = string.Empty;
+        public string? Marca;
+        public string? Diametro;
+        public DateTime? FechaInstalacion;
+        public decimal LecturaInicial;
+        public bool Activo = true;
+    }
+
+    private async Task<TableData<MedidorDto>> CargarPaginaAsync(TableState estado, CancellationToken ct)
+    {
+        var pagina = await Mediador.ConsultarAsync(new BuscarMedidores(_texto, _soloActivos, _soloLibres, estado.Page + 1, estado.PageSize), ct);
+        return new TableData<MedidorDto> { Items = pagina.Elementos, TotalItems = pagina.Total };
+    }
+
+    private Task Recargar() => _tabla?.ReloadServerData() ?? Task.CompletedTask;
+
+    private void Nuevo()
+    {
+        _form = new Formulario();
+        _error = null;
+    }
+
+    private void Editar(MedidorDto m)
+    {
+        _form = new Formulario
+        {
+            Id = m.Id,
+            Serial = m.Serial,
+            Marca = m.Marca,
+            Diametro = m.Diametro,
+            FechaInstalacion = m.FechaInstalacion?.ToDateTime(TimeOnly.MinValue),
+            LecturaInicial = m.LecturaInicial,
+            Activo = m.Activo
+        };
+        _error = null;
+    }
+
+    private async Task Guardar()
+    {
+        if (_form is null) return;
+        _guardando = true;
+        _error = null;
+        try
+        {
+            DateOnly? instalacion = _form.FechaInstalacion is DateTime f ? DateOnly.FromDateTime(f) : null;
+            var resultado = _form.Id == 0
+                ? await Mediador.EnviarAsync(new CrearMedidor(_form.Serial, _form.Marca, _form.Diametro, instalacion, _form.LecturaInicial))
+                : await Mediador.EnviarAsync(new EditarMedidor(_form.Id, _form.Serial, _form.Marca, _form.Diametro, instalacion, _form.LecturaInicial, _form.Activo));
+            if (!resultado.Exito)
+            {
+                _error = resultado.Mensaje;
+                return;
+            }
+            Snackbar.Add(_form.Id == 0 ? "Medidor creado." : "Medidor actualizado.", Severity.Success);
+            _form = null;
+            await Recargar();
+        }
+        finally { _guardando = false; }
+    }
+}
